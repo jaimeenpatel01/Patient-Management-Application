@@ -2,7 +2,7 @@
   "expo": {
     "name": "PhysioDesk",
     "slug": "doctor-management-app",
-    "version": "2.4.1",
+    "version": "2.4.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "doctor-management-app",
@@ -32,7 +32,16 @@
       ],
       "@react-native-community/datetimepicker",
       "expo-font",
-      "@react-native-google-signin/google-signin"
+      "@react-native-google-signin/google-signin",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
