@@ -69,6 +69,16 @@
     "english": "English",
     "hindi": "हिन्दी"
   },
+  "appearance": {
+    "title": "दिखावट",
+    "subtitle": "चुनें कि PhysioDesk कैसा दिखे",
+    "light": "लाइट",
+    "lightDescription": "हमेशा लाइट थीम का उपयोग करें",
+    "dark": "डार्क",
+    "darkDescription": "हमेशा डार्क थीम का उपयोग करें",
+    "system": "सिस्टम",
+    "systemDescription": "आपके डिवाइस की सेटिंग के अनुसार"
+  },
   "common": {
     "back": "वापस"
   },

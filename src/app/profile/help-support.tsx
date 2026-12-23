@@ -2,13 +2,12 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { SUPPORT_EMAIL } from '@/constants/options';
 
 // ─── FAQ Data ─────────────────────────────────────────────────────────────────
@@ -77,6 +76,7 @@ const FAQ_ITEMS = [
 ];
 
 export default function HelpSupportScreen() {
+  const { Colors, Shadows, styles } = useStyles();
   return (
     <View style={{ flex: 1, backgroundColor: Colors.background }}>
       <ScrollView
@@ -138,6 +138,7 @@ interface MenuItemProps {
 }
 
 function MenuItem({ icon, label, subtitle, onPress }: MenuItemProps) {
+  const { Colors, styles } = useStyles();
   return (
     <TouchableOpacity style={styles.menuItem} onPress={onPress} activeOpacity={0.6}>
       <View style={styles.menuItemLeft}>
@@ -162,6 +163,7 @@ interface FAQItemProps {
 }
 
 function FAQItem({ question, answer }: FAQItemProps) {
+  const { Colors, styles } = useStyles();
   const [isExpanded, setIsExpanded] = useState(false);
 
   return (
@@ -185,7 +187,7 @@ function FAQItem({ question, answer }: FAQItemProps) {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -280,4 +282,4 @@ const styles = StyleSheet.create({
     lineHeight: Typography.sm * Typography.relaxed,
     marginTop: Spacing.sm,
   },
-});
+}));

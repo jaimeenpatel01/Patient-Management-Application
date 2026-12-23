@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, Alert, ActivityIndicator } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { ChipSelector } from '@/components/ui/ChipSelector';
@@ -19,6 +19,7 @@ import { useAlert } from '@/contexts/AlertContext';
 import { toLocalDateString } from '@/lib/formatters';
 
 export default function AddPaymentScreen() {
+  const { Colors, Shadows, styles } = useStyles();
   const router = useRouter();
   const { id, patientId: initialPatientId } = useLocalSearchParams<{ id?: string; patientId?: string }>();
   const { showAlert } = useAlert();
@@ -234,7 +235,7 @@ export default function AddPaymentScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
   content: { padding: Spacing.base, paddingBottom: Spacing['4xl'] },
   sectionCard: {
@@ -271,4 +272,4 @@ const styles = StyleSheet.create({
   },
   spacer: { height: Spacing.base },
   submitContainer: { marginTop: Spacing.xs },
-});
+}));

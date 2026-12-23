@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { getPatients } from '@/services/patientService';
 import { getPayments } from '@/services/paymentService';
 import { getAttendances } from '@/services/attendanceService';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { useAlert } from '@/contexts/AlertContext';
 
 // A page size large enough to pull every row in one request for a single-doctor
@@ -113,6 +113,7 @@ async function shareAsPdf(dialogTitle: string, title: string, headers: string[],
 }
 
 export default function DataExportScreen() {
+  const { Colors, Shadows, styles } = useStyles();
   const { showAlert } = useAlert();
   const [loadingKey, setLoadingKey] = useState<string | null>(null);
 
@@ -293,7 +294,7 @@ export default function DataExportScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -368,4 +369,4 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.borderLight,
     marginLeft: Spacing.base + 40 + Spacing.md,
   },
-});
+}));

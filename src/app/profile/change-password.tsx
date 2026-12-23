@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useRouter } from 'expo-router';
@@ -11,9 +10,10 @@ import { useAlert } from '@/contexts/AlertContext';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 
 export default function ChangePasswordScreen() {
+  const { Colors, Shadows, styles } = useStyles();
   const { updatePassword } = useAuth();
   const { showAlert } = useAlert();
   const router = useRouter();
@@ -97,7 +97,7 @@ export default function ChangePasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -140,4 +140,4 @@ const styles = StyleSheet.create({
     padding: Spacing.base,
     paddingTop: Spacing.lg,
   },
-});
+}));

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useRouter, Stack, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,7 +9,7 @@ import {
   getAppointmentById,
 } from '@/services/offline/appointmentService.offline';
 import { getPatients } from '@/services/offline/patientService.offline';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { Input } from '@/components/ui/Input';
 import { PatientSearchPicker } from '@/components/ui/PatientSearchPicker';
 import { AppDateTimePicker } from '@/components/ui/DateTimePicker';
@@ -53,6 +53,7 @@ const WEEKDAYS = [
 ];
 
 function WeekdayPicker({ value, onChange }: { value: number[]; onChange: (days: number[]) => void }) {
+  const { styles } = useStyles();
   const toggle = (day: number) => {
     onChange(value.includes(day) ? value.filter((d) => d !== day) : [...value, day].sort());
   };
@@ -77,6 +78,7 @@ function WeekdayPicker({ value, onChange }: { value: number[]; onChange: (days: 
 }
 
 export default function AppointmentFormScreen() {
+  const { Colors, Shadows, styles } = useStyles();
   const router = useRouter();
   const { id, patientId: initialPatientId } = useLocalSearchParams<{ id?: string; patientId?: string }>();
   const { showAlert } = useAlert();
@@ -340,7 +342,7 @@ export default function AppointmentFormScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
   content: { padding: Spacing.base, paddingBottom: Spacing['4xl'] },
   sectionCard: {
@@ -426,4 +428,4 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   submitContainer: { marginTop: Spacing.xs },
-});
+}));

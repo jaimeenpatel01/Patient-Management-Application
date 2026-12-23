@@ -1,7 +1,7 @@
 import React from 'react';
-import { Modal, View, Text, StyleSheet } from 'react-native';
+import { Modal, View, Text } from 'react-native';
 import { SuccessCheckmark } from './SuccessCheckmark';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 
 interface SuccessModalProps {
   visible: boolean;
@@ -10,6 +10,7 @@ interface SuccessModalProps {
 }
 
 export function SuccessModal({ visible, title = 'Success!', message }: SuccessModalProps) {
+  const { styles } = useStyles();
   return (
     <Modal visible={visible} transparent animationType="fade">
       <View style={styles.overlay}>
@@ -23,7 +24,7 @@ export function SuccessModal({ visible, title = 'Success!', message }: SuccessMo
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   overlay: {
     flex: 1,
     backgroundColor: Colors.overlayLight,
@@ -52,4 +53,4 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     textAlign: 'center',
   },
-});
+}));

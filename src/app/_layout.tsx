@@ -1,27 +1,26 @@
 import '@/lib/i18n';
 
-import React, { useRef, useEffect, useState } from 'react';
-import {
-  Animated,
-  Image,
-  StyleSheet,
-  View,
-} from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  ThemeProvider as NavigationThemeProvider,
+  DarkTheme as NavigationDarkTheme,
+  DefaultTheme as NavigationDefaultTheme,
+} from '@react-navigation/native';
 import * as SplashScreen from 'expo-splash-screen';
 
 import { AuthProvider } from '@/contexts/AuthContext';
 import { AlertProvider } from '@/contexts/AlertContext';
 import { ToastProvider } from '@/contexts/ToastContext';
 import { NetworkProvider } from '@/contexts/NetworkContext';
+import { ThemeProvider, useTheme } from '@/contexts/ThemeContext';
 import { CustomAlert } from '@/components/ui/CustomAlert';
 import { Toast } from '@/components/ui/Toast';
 import Constants from 'expo-constants';
 import { useAuth } from '@/hooks/useAuth';
 import { LoadingScreen } from '@/components/ui/LoadingScreen';
-import { Colors } from '@/constants/theme';
 import AnimatedSplash from '@/components/SplashScreen';
 import { UpdateRequiredModal } from '@/components/UpdateRequiredModal';
 import { getAppSettings } from '@/services/appSettingsService';
@@ -33,6 +32,7 @@ SplashScreen.preventAutoHideAsync();
 // ─── Root navigator ───────────────────────────────────────────────────────────
 function RootNavigator() {
   const { session, profile, isLoading, isFirstTimeGoogleSignIn } = useAuth();
+  const { Colors } = useTheme();
   const segments = useSegments();
   const router = useRouter();
 
@@ -65,19 +65,23 @@ function RootNavigator() {
   }
 
   return (
-    <>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(auth)" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="patient" />
-        <Stack.Screen name="consultation" />
-        <Stack.Screen name="attendance" />
-        <Stack.Screen name="appointment" />
-        <Stack.Screen name="payment" />
-        <Stack.Screen name="profile" />
-      </Stack>
-    </>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        // Paints the scene behind screens during push/pop, which otherwise
+        // falls back to react-navigation's light default.
+        contentStyle: { backgroundColor: Colors.background },
+      }}
+    >
+      <Stack.Screen name="(auth)" />
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="patient" />
+      <Stack.Screen name="consultation" />
+      <Stack.Screen name="attendance" />
+      <Stack.Screen name="appointment" />
+      <Stack.Screen name="payment" />
+      <Stack.Screen name="profile" />
+    </Stack>
   );
 }
 
@@ -127,22 +131,45 @@ function useUpdateGate() {
   };
 }
 
-// ─── Root layout ──────────────────────────────────────────────────────────────
-export default function RootLayout() {
+// ─── Themed root ──────────────────────────────────────────────────────────────
+// Split out of RootLayout so it can read the theme that RootLayout provides.
+function ThemedRoot() {
+  const { Colors, isDark, isThemeReady } = useTheme();
   const [showSplash, setShowSplash] = useState(true);
   const updateGate = useUpdateGate();
 
-  // Hide the native splash immediately — our animated JS splash takes over.
+  // Hold the native splash until the stored preference has resolved, so the
+  // animated JS splash never paints in the wrong scheme.
   useEffect(() => {
-    SplashScreen.hideAsync();
-  }, []);
+    if (isThemeReady) SplashScreen.hideAsync();
+  }, [isThemeReady]);
+
+  // react-navigation keeps its own palette, used for the scene background and
+  // header defaults. Without this it stays on its light DefaultTheme.
+  const navigationTheme = useMemo(() => {
+    const base = isDark ? NavigationDarkTheme : NavigationDefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        primary: Colors.primary,
+        background: Colors.background,
+        card: Colors.surface,
+        text: Colors.text,
+        border: Colors.border,
+      },
+    };
+  }, [isDark, Colors]);
 
   return (
-    <SafeAreaProvider>
+    <NavigationThemeProvider value={navigationTheme}>
       <SafeAreaView
         style={{ flex: 1, backgroundColor: Colors.background }}
         edges={['bottom', 'left', 'right']}
       >
+        {/* Above the auth-loading branch, so the bar is correct in every state. */}
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+
         <AlertProvider>
           <ToastProvider>
             <AuthProvider>
@@ -169,6 +196,17 @@ export default function RootLayout() {
           <AnimatedSplash onFinished={() => setShowSplash(false)} />
         )}
       </SafeAreaView>
+    </NavigationThemeProvider>
+  );
+}
+
+// ─── Root layout ──────────────────────────────────────────────────────────────
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <ThemedRoot />
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, Platform } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { formatTime12Hour } from '@/lib/formatters';
 
 interface CustomDateTimePickerProps {
@@ -14,6 +14,7 @@ interface CustomDateTimePickerProps {
 }
 
 export function AppDateTimePicker({ label, value, onChange, mode = 'date', error }: CustomDateTimePickerProps) {
+  const { Colors, isDark, styles } = useStyles();
   const [show, setShow] = useState(false);
 
   // Convert string to Date
@@ -108,7 +109,7 @@ export function AppDateTimePicker({ label, value, onChange, mode = 'date', error
                 value={parseDate()}
                 mode={mode}
                 display="spinner"
-                themeVariant="light"
+                themeVariant={isDark ? 'dark' : 'light'}
                 textColor={Colors.text}
                 onChange={handleChange}
                 style={styles.iosPicker}
@@ -121,7 +122,7 @@ export function AppDateTimePicker({ label, value, onChange, mode = 'date', error
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     marginBottom: Spacing.base,
   },
@@ -215,4 +216,4 @@ const styles = StyleSheet.create({
     height: 200,
     width: '100%',
   },
-});
+}));

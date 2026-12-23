@@ -1,17 +1,18 @@
 import React, { useState, useCallback } from 'react';
 import {
-  View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, RefreshControl, Alert
+  View, Text, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, Alert
 } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAlert } from '@/contexts/AlertContext';
 import { getConsultations, deleteConsultation } from '@/services/offline/medicalService.offline';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import type { Consultation } from '@/types';
 
 export default function PatientConsultationsScreen() {
+  const { Colors, styles } = useStyles();
   const { id: patientId } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { showAlert } = useAlert();
@@ -109,7 +110,7 @@ export default function PatientConsultationsScreen() {
             keyExtractor={(item) => item.id}
             renderItem={renderCard}
             contentContainerStyle={styles.listContent}
-            refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} />}
+            refreshControl={<RefreshControl progressBackgroundColor={Colors.surface} refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} />}
           />
         )}
         
@@ -148,7 +149,7 @@ export default function PatientConsultationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   listContent: { padding: Spacing.base, paddingBottom: Spacing['6xl'] },
@@ -168,6 +169,6 @@ const styles = StyleSheet.create({
   actionBtn: { padding: Spacing.sm, marginLeft: Spacing.xs },
   fab: {
     position: 'absolute', right: Spacing.lg, bottom: Spacing.lg, width: 56, height: 56, borderRadius: 28,
-    backgroundColor: Colors.primary, justifyContent: 'center', alignItems: 'center', ...Shadows.lg,
+    backgroundColor: Colors.primaryFill, justifyContent: 'center', alignItems: 'center', ...Shadows.lg,
   },
-});
+}));

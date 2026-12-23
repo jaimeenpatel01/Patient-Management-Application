@@ -5,12 +5,11 @@ import {
   Text,
   TouchableOpacity,
   Pressable,
-  StyleSheet,
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 
 interface InputProps extends Omit<TextInputProps, 'style'> {
   label?: string;
@@ -29,6 +28,7 @@ export function Input({
   containerStyle,
   ...props
 }: InputProps) {
+  const { Colors, styles } = useStyles();
   const [isFocused, setIsFocused] = useState(false);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const inputRef = useRef<TextInput>(null);
@@ -95,7 +95,7 @@ export function Input({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     marginBottom: Spacing.base,
   },
@@ -157,4 +157,4 @@ const styles = StyleSheet.create({
     color: Colors.textTertiary,
     marginTop: Spacing.xs,
   },
-});
+}));

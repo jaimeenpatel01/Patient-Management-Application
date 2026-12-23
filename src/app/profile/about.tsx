@@ -2,7 +2,6 @@ import React from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   Linking,
@@ -10,13 +9,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { APP_VERSION } from '@/constants/options';
 
 const PRIVACY_URL = 'https://jaimeenpatel01.github.io/Patient-Management-Application/privacy/';
 const TERMS_URL = 'https://jaimeenpatel01.github.io/Patient-Management-Application/terms/';
 
 export default function AboutScreen() {
+  const { Colors, Shadows, styles } = useStyles();
   const router = useRouter();
   
   return (
@@ -79,6 +79,7 @@ interface LinkItemProps {
 }
 
 function LinkItem({ icon, label, onPress }: LinkItemProps) {
+  const { Colors, styles } = useStyles();
   return (
     <TouchableOpacity style={styles.menuItem} onPress={onPress} activeOpacity={0.6}>
       <View style={styles.menuItemLeft}>
@@ -94,7 +95,7 @@ function LinkItem({ icon, label, onPress }: LinkItemProps) {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -116,7 +117,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: BorderRadius.xl,
-    backgroundColor: Colors.primary,
+    backgroundColor: Colors.primaryFill,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -204,4 +205,4 @@ const styles = StyleSheet.create({
     fontSize: Typography.xs,
     color: Colors.textTertiary,
   },
-});
+}));

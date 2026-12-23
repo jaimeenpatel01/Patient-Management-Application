@@ -2,7 +2,6 @@ import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   TouchableOpacity,
   TextInput,
 } from 'react-native';
@@ -13,12 +12,13 @@ import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/contexts/ToastContext';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 
 const OTP_LENGTH = 6;
 const RESEND_COOLDOWN = 60; // seconds
 
 export default function ForgotPasswordScreen() {
+  const { Colors, styles } = useStyles();
   const { resetPassword, verifyRecoveryOtp } = useAuth();
   const { showToast } = useToast();
 
@@ -280,7 +280,7 @@ export default function ForgotPasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -385,4 +385,4 @@ const styles = StyleSheet.create({
   resendTextDisabled: {
     color: Colors.textTertiary,
   },
-});
+}));

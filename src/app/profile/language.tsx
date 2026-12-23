@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
 import { changeLanguage, SupportedLanguage } from '@/lib/i18n';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 
 interface LanguageOption {
   code: SupportedLanguage;
@@ -17,6 +17,7 @@ const LANGUAGE_OPTIONS: LanguageOption[] = [
 ];
 
 export default function LanguageScreen() {
+  const { Colors, Shadows, styles } = useStyles();
   const { t, i18n } = useTranslation();
   const [selected, setSelected] = useState<SupportedLanguage>(
     (i18n.language as SupportedLanguage) || 'en'
@@ -60,7 +61,7 @@ export default function LanguageScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -96,4 +97,4 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.borderLight,
     marginLeft: Spacing.base,
   },
-});
+}));

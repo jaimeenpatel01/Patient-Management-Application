@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, TouchableWithoutFeedback } from 'react-native';
+import { View, Text, Modal, TouchableOpacity, TouchableWithoutFeedback } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export interface ActionMenuOption {
@@ -19,6 +19,7 @@ interface ActionMenuProps {
 }
 
 export const ActionMenu = React.memo(function ActionMenu({ visible, onClose, options, title }: ActionMenuProps) {
+  const { Colors, styles } = useStyles();
 
   return (
     <Modal visible={visible} transparent={true} animationType="fade" onRequestClose={onClose}>
@@ -71,7 +72,7 @@ export const ActionMenu = React.memo(function ActionMenu({ visible, onClose, opt
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   overlay: {
     flex: 1,
     backgroundColor: Colors.overlayLight,
@@ -147,4 +148,4 @@ const styles = StyleSheet.create({
     fontWeight: Typography.bold,
     color: Colors.textSecondary,
   },
-});
+}));

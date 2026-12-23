@@ -1,10 +1,11 @@
 import React from 'react';
-import { View, Text, StyleSheet, Modal, TouchableWithoutFeedback, Platform } from 'react-native';
+import { View, Text, Modal, TouchableWithoutFeedback, Platform } from 'react-native';
 import { useAlert } from '@/contexts/AlertContext';
 import { Button } from '@/components/ui/Button';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 
 export function CustomAlert() {
+  const { styles } = useStyles();
   const { alertState, hideAlert } = useAlert();
   const { visible, title, message, buttons, options } = alertState;
 
@@ -80,7 +81,7 @@ export function CustomAlert() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   overlay: {
     flex: 1,
     backgroundColor: Colors.overlay,
@@ -125,4 +126,4 @@ const styles = StyleSheet.create({
   stackedButton: {
     marginBottom: 0, // Using gap instead
   },
-});
+}));

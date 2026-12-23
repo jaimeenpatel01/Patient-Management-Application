@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, TouchableWithoutFeedback } from 'react-native';
+import { View, Text, Modal, TouchableOpacity, TouchableWithoutFeedback } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 
 interface CancelSeriesDialogProps {
   visible: boolean;
@@ -14,6 +14,7 @@ interface CancelSeriesDialogProps {
 
 /** Confirmation for cancelling every upcoming appointment in a recurring series. */
 export function CancelSeriesDialog({ visible, patientName, scheduleLabel, onKeep, onConfirm }: CancelSeriesDialogProps) {
+  const { Colors, styles } = useStyles();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onKeep}>
       <TouchableWithoutFeedback onPress={onKeep}>
@@ -50,7 +51,7 @@ export function CancelSeriesDialog({ visible, patientName, scheduleLabel, onKeep
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   overlay: {
     flex: 1,
     backgroundColor: Colors.overlay,
@@ -97,4 +98,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   confirmText: { fontSize: 15, fontWeight: Typography.semibold, color: Colors.error },
-});
+}));

@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useAuth } from '@/hooks/useAuth';
 import { useAlert } from '@/contexts/AlertContext';
 import { updateProfile } from '@/services/profileService';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 
 export default function BillingInfoScreen() {
+  const { Shadows, styles } = useStyles();
   const { user, profile, refreshProfile } = useAuth();
   const { showAlert } = useAlert();
 
@@ -110,7 +111,7 @@ export default function BillingInfoScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -125,4 +126,4 @@ const styles = StyleSheet.create({
     padding: Spacing.base,
     paddingTop: Spacing.lg,
   },
-});
+}));

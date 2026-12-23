@@ -13,7 +13,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { SearchFilter } from '@/components/ui/SearchFilter';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getInitials } from '@/lib/formatters';
@@ -55,6 +55,7 @@ export function PatientSearchPicker({
   style,
   placeholder = 'Select a patient',
 }: PatientSearchPickerProps) {
+  const { Colors, styles } = useStyles();
   const [modalVisible, setModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -226,7 +227,7 @@ export function PatientSearchPicker({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   // Trigger – no selection yet
   trigger: {
     flexDirection: 'row',
@@ -422,7 +423,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: Colors.primary,
+    backgroundColor: Colors.primaryFill,
     justifyContent: 'center',
     alignItems: 'center',
     marginLeft: Spacing.sm,
@@ -456,4 +457,4 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     textAlign: 'center',
   },
-});
+}));

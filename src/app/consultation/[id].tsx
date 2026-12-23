@@ -4,7 +4,7 @@ import { useLocalSearchParams, Stack, useRouter , useFocusEffect } from 'expo-ro
 import { Ionicons } from '@expo/vector-icons';
 import { getConsultations, getDiagnoses, getTreatments, createDiagnosis, createTreatment } from '@/services/offline/medicalService.offline';
 import { supabase } from '@/lib/supabase';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import type { Consultation, Diagnosis, Treatment } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAlert } from '@/contexts/AlertContext';
 
 export default function ConsultationDetailScreen() {
+  const { Colors, Shadows, styles } = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { showAlert } = useAlert();
@@ -186,14 +187,11 @@ export default function ConsultationDetailScreen() {
           ) : (
             diagnoses.map(d => (
               <View key={d.id} style={[styles.itemCard, Shadows.sm]}>
-                <View style={[styles.itemAccent, { backgroundColor: Colors.error }]} />
-                <View style={styles.itemContent}>
-                  <View style={styles.itemHeader}>
-                    <Ionicons name="bandage" size={20} color={Colors.error} style={{ marginRight: Spacing.sm }} />
-                    <Text style={styles.itemTitle}>{d.title}</Text>
-                  </View>
-                  {d.symptoms && <Text style={styles.itemDesc}>{d.symptoms}</Text>}
+                <View style={styles.itemHeader}>
+                  <Ionicons name="bandage" size={20} color={Colors.error} style={{ marginRight: Spacing.sm }} />
+                  <Text style={styles.itemTitle}>{d.title}</Text>
                 </View>
+                {d.symptoms && <Text style={styles.itemDesc}>{d.symptoms}</Text>}
               </View>
             ))
           )}
@@ -212,14 +210,11 @@ export default function ConsultationDetailScreen() {
           ) : (
             treatments.map(t => (
               <View key={t.id} style={[styles.itemCard, Shadows.sm]}>
-                <View style={[styles.itemAccent, { backgroundColor: Colors.primary }]} />
-                <View style={styles.itemContent}>
-                  <View style={styles.itemHeader}>
-                    <Ionicons name="flask" size={20} color={Colors.primary} style={{ marginRight: Spacing.sm }} />
-                    <Text style={styles.itemTitle}>{t.name}</Text>
-                  </View>
-                  {t.instructions && <Text style={styles.itemDesc}>{t.instructions}</Text>}
+                <View style={styles.itemHeader}>
+                  <Ionicons name="flask" size={20} color={Colors.primary} style={{ marginRight: Spacing.sm }} />
+                  <Text style={styles.itemTitle}>{t.name}</Text>
                 </View>
+                {t.instructions && <Text style={styles.itemDesc}>{t.instructions}</Text>}
               </View>
             ))
           )}
@@ -271,7 +266,7 @@ export default function ConsultationDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
   content: { padding: Spacing.base, paddingBottom: Spacing['4xl'] },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
@@ -290,9 +285,7 @@ const styles = StyleSheet.create({
   infoValue: { fontSize: Typography.base, color: Colors.text, marginTop: 2, lineHeight: 22, fontWeight: Typography.medium },
   emptyCard: { backgroundColor: Colors.surface, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: Colors.border, borderStyle: 'dashed', alignItems: 'center' },
   emptyText: { fontSize: Typography.sm, color: Colors.textTertiary, fontStyle: 'italic' },
-  itemCard: { backgroundColor: Colors.surfaceElevated, borderRadius: BorderRadius.xl, marginBottom: Spacing.sm, borderWidth: 0, flexDirection: 'row', overflow: 'hidden' },
-  itemAccent: { width: 6 },
-  itemContent: { flex: 1, padding: Spacing.base },
+  itemCard: { backgroundColor: Colors.surfaceElevated, borderRadius: BorderRadius.xl, marginBottom: Spacing.sm, borderWidth: 1, borderColor: Colors.borderLight, overflow: 'hidden', padding: Spacing.base },
   itemHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.xs },
   itemTitle: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.text },
   itemDesc: { fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20 },
@@ -303,4 +296,4 @@ const styles = StyleSheet.create({
   dragHandle: { width: 36, height: 4, borderRadius: 2, backgroundColor: Colors.disabled },
   modalTitle: { fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.text, marginBottom: Spacing.lg },
   modalActions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: Spacing.md, gap: Spacing.sm },
-});
+}));

@@ -13,7 +13,8 @@
     "android": {
       "icon": "./assets/images/icon.png",
       "predictiveBackGestureEnabled": false,
-      "package": "com.drketuphysio.doctor"
+      "package": "com.drketuphysio.doctor",
+      "backgroundColor": "#F8FAFC"
     },
     "web": {
       "output": "static",
@@ -27,7 +28,13 @@
           "backgroundColor": "#F8FFFE",
           "image": "./assets/images/icon.png",
           "imageWidth": 150,
-          "resizeMode": "contain"
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#0C0F11",
+            "image": "./assets/images/icon.png",
+            "imageWidth": 150,
+            "resizeMode": "contain"
+          }
         }
       ],
       "@react-native-community/datetimepicker",
@@ -52,6 +59,7 @@
       "eas": {
         "projectId": "1e562783-706e-499c-bd98-77b8368e3668"
       }
-    }
+    },
+    "backgroundColor": "#F8FAFC"
   }
 }

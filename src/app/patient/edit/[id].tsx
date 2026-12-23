@@ -3,7 +3,6 @@ import {
   View,
   Text,
   Alert,
-  StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
@@ -12,7 +11,7 @@ import { useLocalSearchParams, useRouter, useFocusEffect, Stack } from 'expo-rou
 import { Ionicons } from '@expo/vector-icons';
 import { useAlert } from '@/contexts/AlertContext';
 import { getPatientById, updatePatient } from '@/services/offline/patientService.offline';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { ChipSelector } from '@/components/ui/ChipSelector';
@@ -21,6 +20,7 @@ import { validatePatientForm } from '@/lib/validators';
 import type { Gender, VisitType } from '@/types';
 
 export default function EditPatientScreen() {
+  const { Colors, Shadows, styles } = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { showAlert } = useAlert();
@@ -255,7 +255,7 @@ export default function EditPatientScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -345,4 +345,4 @@ const styles = StyleSheet.create({
   submitContainer: {
     marginTop: Spacing.sm,
   },
-});
+}));

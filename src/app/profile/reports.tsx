@@ -1,8 +1,8 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
+import { View, Text, ScrollView, RefreshControl } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { LoadingScreen } from '@/components/ui/LoadingScreen';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { getInitials } from '@/lib/formatters';
@@ -32,6 +32,7 @@ interface ReportData {
 }
 
 export default function ReportsScreen() {
+  const { Colors, Shadows, styles } = useStyles();
   const [data, setData] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -75,7 +76,7 @@ export default function ReportsScreen() {
       style={styles.container}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} tintColor={Colors.primary} />}
+      refreshControl={<RefreshControl progressBackgroundColor={Colors.surface} refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} tintColor={Colors.primary} />}
     >
       {/* ─── Revenue Trend ─────────────────────────────── */}
       <View style={styles.section}>
@@ -215,6 +216,7 @@ interface StatTileProps {
 }
 
 function StatTile({ icon, label, value, color, backgroundColor }: StatTileProps) {
+  const { Shadows, styles } = useStyles();
   return (
     <View style={[styles.statTile, Shadows.sm]}>
       <View style={[styles.statTileIcon, { backgroundColor }]}>
@@ -230,7 +232,7 @@ function StatTile({ icon, label, value, color, backgroundColor }: StatTileProps)
 
 const BAR_CHART_HEIGHT = 140;
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -425,4 +427,4 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.full,
     backgroundColor: Colors.primary,
   },
-});
+}));

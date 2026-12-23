@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, ActivityIndicator } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useRouter, Stack, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { createAttendance, updateAttendance, getAttendanceById } from '@/services/offline/attendanceService.offline';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { Input } from '@/components/ui/Input';
 import { PatientSearchPicker } from '@/components/ui/PatientSearchPicker';
 import { AppDateTimePicker } from '@/components/ui/DateTimePicker';
@@ -16,6 +16,7 @@ import { useAlert } from '@/contexts/AlertContext';
 import { toLocalDateString } from '@/lib/formatters';
 
 export default function MarkAttendanceScreen() {
+  const { Colors, Shadows, styles } = useStyles();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { showAlert } = useAlert();
@@ -200,7 +201,7 @@ export default function MarkAttendanceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
   content: { padding: Spacing.base, paddingBottom: Spacing['4xl'] },
   sectionCard: {
@@ -230,4 +231,4 @@ const styles = StyleSheet.create({
     color: Colors.text,
   },
   submitContainer: { marginTop: Spacing.xs },
-});
+}));

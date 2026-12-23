@@ -1,9 +1,10 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, StyleSheet } from 'react-native';
+import { Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Spacing, Shadows } from '@/constants/theme';
+import { Spacing, makeStyles } from '@/constants/theme';
 
 export function SuccessCheckmark() {
+  const { Colors, styles } = useStyles();
   const scale = useRef(new Animated.Value(0)).current;
   const opacity = useRef(new Animated.Value(0)).current;
 
@@ -30,7 +31,7 @@ export function SuccessCheckmark() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     width: 80,
     height: 80,
@@ -46,4 +47,4 @@ const styles = StyleSheet.create({
   icon: {
     marginTop: 2, // optical alignment
   },
-});
+}));

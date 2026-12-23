@@ -3,7 +3,7 @@ import { ChipSelector } from '@/components/ui/ChipSelector';
 import { Input } from '@/components/ui/Input';
 import { SuccessModal } from '@/components/ui/SuccessModal';
 import { GENDER_OPTIONS, VISIT_TYPE_OPTIONS } from '@/constants/options';
-import { BorderRadius, Colors, Shadows, Spacing, Typography } from '@/constants/theme';
+import { BorderRadius, Spacing, Typography, makeStyles } from '@/constants/theme';
 import { useAlert } from '@/contexts/AlertContext';
 import { validatePatientForm } from '@/lib/validators';
 import { createPatient } from '@/services/offline/patientService.offline';
@@ -12,13 +12,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { Stack, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 
 export default function AddPatientScreen() {
+  const { Colors, Shadows, styles } = useStyles();
   const router = useRouter();
   const { showAlert } = useAlert();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -186,7 +186,7 @@ export default function AddPatientScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
   content: { padding: Spacing.base, paddingBottom: Spacing['4xl'] },
   sectionCard: {
@@ -232,4 +232,4 @@ const styles = StyleSheet.create({
   submitContainer: {
     marginTop: Spacing.sm,
   },
-});
+}));

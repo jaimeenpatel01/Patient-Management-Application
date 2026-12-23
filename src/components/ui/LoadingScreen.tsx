@@ -1,13 +1,14 @@
 import React, { useEffect, useRef } from 'react';
-import { View, ActivityIndicator, Text, StyleSheet, Animated, Easing } from 'react-native';
+import { View, ActivityIndicator, Text, Animated, Easing } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing } from '@/constants/theme';
+import { Typography, Spacing, makeStyles } from '@/constants/theme';
 
 interface LoadingScreenProps {
   message?: string;
 }
 
 export const LoadingScreen = React.memo(function LoadingScreen({ message }: LoadingScreenProps) {
+  const { Colors, styles } = useStyles();
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -46,7 +47,7 @@ export const LoadingScreen = React.memo(function LoadingScreen({ message }: Load
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     justifyContent: 'center',
@@ -71,4 +72,4 @@ const styles = StyleSheet.create({
     fontWeight: Typography.medium,
     letterSpacing: 0.2,
   },
-});
+}));
