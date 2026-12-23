@@ -12,9 +12,36 @@
 import {
   groupItemsByDate,
   formatTime12Hour,
+  formatShortDate,
   getInitials,
   getDoctorDisplayName,
 } from '@/lib/formatters';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// formatShortDate
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('formatShortDate', () => {
+  const today = new Date(2026, 11, 23);
+
+  it('drops the year for a date in the current year', () => {
+    expect(formatShortDate('2026-12-23', today)).toBe('23 Dec');
+  });
+
+  it('keeps the year for any other year', () => {
+    expect(formatShortDate('2027-01-05', today)).toBe('5 Jan 2027');
+    expect(formatShortDate('2025-06-30', today)).toBe('30 Jun 2025');
+  });
+
+  it('strips the leading zero from the day', () => {
+    expect(formatShortDate('2026-03-04', today)).toBe('4 Mar');
+  });
+
+  it('returns the input unchanged when it is not a full date', () => {
+    expect(formatShortDate('', today)).toBe('');
+    expect(formatShortDate('2026-13-01', today)).toBe('2026-13-01');
+  });
+});
 
 // ─────────────────────────────────────────────────────────────────────────────
 // groupItemsByDate

@@ -85,6 +85,25 @@ export function formatTime12Hour(val: string): string {
   return `${String(hour).padStart(2, '0')}:${m} ${ampm}`;
 }
 
+const SHORT_MONTHS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/**
+ * Convert "YYYY-MM-DD" to "23 Dec", adding the year only when it is not the
+ * current one — the date tiles are narrow, but a date in another year must
+ * never read as this year.
+ */
+export function formatShortDate(val: string, today: Date = new Date()): string {
+  const [y, m, d] = val.split('-');
+  const month = SHORT_MONTHS[parseInt(m, 10) - 1];
+  if (!y || !month || !d) return val;
+
+  const day = parseInt(d, 10);
+  return parseInt(y, 10) === today.getFullYear() ? `${day} ${month}` : `${day} ${month} ${y}`;
+}
+
 /** Get up to 2-letter initials from a full name */
 export function getInitials(name: string): string {
   return name

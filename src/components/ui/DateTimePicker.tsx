@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, Modal, Platform } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
-import { formatTime12Hour } from '@/lib/formatters';
+import { formatShortDate, formatTime12Hour } from '@/lib/formatters';
 
 interface CustomDateTimePickerProps {
   label?: string;
@@ -59,21 +59,28 @@ export function AppDateTimePicker({ label, value, onChange, mode = 'date', error
     }
   };
 
-  const displayValue = value ? (mode === 'date' ? value : formatTime12Hour(value)) : (mode === 'date' ? 'YYYY-MM-DD' : 'hh:mm AM/PM');
+  const displayValue = value
+    ? mode === 'date'
+      ? formatShortDate(value)
+      : formatTime12Hour(value)
+    : mode === 'date'
+      ? 'Pick a date'
+      : 'Pick a time';
 
   return (
     <View style={styles.container}>
-      {label && <Text style={styles.label}>{label}</Text>}
       <TouchableOpacity
-        style={[styles.trigger, error ? styles.triggerError : null]}
+        style={[styles.tile, error ? styles.tileError : null]}
         onPress={() => setShow(true)}
         activeOpacity={0.7}
       >
-        <View style={styles.iconBg}>
-          <Ionicons name={mode === 'date' ? 'calendar-outline' : 'time-outline'} size={18} color={Colors.primary} />
-        </View>
+        <Ionicons
+          name={mode === 'date' ? 'calendar-outline' : 'time-outline'}
+          size={18}
+          color={Colors.primary}
+        />
+        {label && <Text style={styles.label}>{label}</Text>}
         <Text style={[styles.valueText, !value && styles.placeholderText]}>{displayValue}</Text>
-        <Ionicons name="chevron-down" size={18} color={Colors.textTertiary} />
       </TouchableOpacity>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
@@ -124,40 +131,33 @@ export function AppDateTimePicker({ label, value, onChange, mode = 'date', error
 
 const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
-    marginBottom: Spacing.base,
+    marginBottom: Spacing.md,
   },
-  label: {
-    fontSize: Typography.sm,
-    fontWeight: Typography.medium,
-    color: Colors.text,
-    marginBottom: Spacing.sm,
-  },
-  trigger: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.surfaceSecondary,
-    borderWidth: 1.5,
-    borderColor: Colors.borderLight,
+  // Icon, then label, then value — stacked, so two of these sit side by side in
+  // a row without the value ever being squeezed onto a second line.
+  tile: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
     borderRadius: BorderRadius.lg,
-    paddingHorizontal: Spacing.md,
-    height: 52,
+    padding: Spacing.base,
   },
-  triggerError: {
+  tileError: {
     borderColor: Colors.error,
   },
-  iconBg: {
-    width: 32,
-    height: 32,
-    borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.primaryFaded,
-    justifyContent: 'center',
-    alignItems: 'center',
+  label: {
+    fontSize: Typography.xs,
+    fontWeight: Typography.medium,
+    letterSpacing: 0.3,
+    textTransform: 'uppercase',
+    color: Colors.textTertiary,
+    marginTop: Spacing.sm + 2,
   },
   valueText: {
-    flex: 1,
-    marginLeft: Spacing.md,
     fontSize: Typography.base,
+    fontWeight: Typography.semibold,
     color: Colors.text,
+    marginTop: Spacing.xs / 2,
   },
   placeholderText: {
     color: Colors.textTertiary,

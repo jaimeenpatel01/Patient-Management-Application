@@ -29,8 +29,6 @@ interface PatientSearchPickerProps {
   value: string | null;
   /** Called when the user selects a patient */
   onSelect: (patient: Patient) => void;
-  /** Called when the user clears the selection */
-  onClear?: () => void;
   /** Validation error message */
   error?: string;
   /** Style overrides for the trigger container */
@@ -50,7 +48,6 @@ export function PatientSearchPicker({
   loading = false,
   value,
   onSelect,
-  onClear,
   error,
   style,
   placeholder = 'Select a patient',
@@ -71,30 +68,36 @@ export function PatientSearchPicker({
     onSelect(patient);
   };
 
-  const handleClear = () => {
-    onClear?.();
-  };
+  // Age and visit type, the two things that tell two same-named patients apart
+  // on a form; either may be unset, so the line is dropped when both are.
+  const selectedMeta = selectedPatient
+    ? [selectedPatient.age, selectedPatient.visit_type].filter(Boolean).join(' · ')
+    : '';
 
   return (
     <>
       {/* Trigger */}
       {selectedPatient ? (
-        <View style={[styles.selectedRow, style]}>
+        <TouchableOpacity
+          style={[styles.selectedCard, style]}
+          onPress={() => setModalVisible(true)}
+          activeOpacity={0.75}
+        >
           <View style={styles.selectedAvatar}>
             <Text style={styles.selectedAvatarText}>{getInitials(selectedPatient.full_name)}</Text>
           </View>
           <View style={styles.selectedInfo}>
-            <Text style={styles.selectedName}>{selectedPatient.full_name}</Text>
-            {selectedPatient.phone && (
-              <Text style={styles.selectedPhone}>{selectedPatient.phone}</Text>
-            )}
+            <Text style={styles.selectedName} numberOfLines={1}>
+              {selectedPatient.full_name}
+            </Text>
+            {selectedMeta ? (
+              <Text style={styles.selectedMeta} numberOfLines={1}>
+                {selectedMeta}
+              </Text>
+            ) : null}
           </View>
-          <TouchableOpacity onPress={handleClear} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-            <View style={styles.clearButtonBg}>
-              <Ionicons name="close" size={16} color={Colors.textTertiary} />
-            </View>
-          </TouchableOpacity>
-        </View>
+          <Ionicons name="chevron-forward" size={20} color={Colors.textTertiary} />
+        </TouchableOpacity>
       ) : (
         <TouchableOpacity
           style={[styles.trigger, error ? styles.triggerError : null, style]}
@@ -233,12 +236,12 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: Colors.surfaceSecondary,
-    borderWidth: 1.5,
-    borderColor: Colors.borderLight,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
     borderRadius: BorderRadius.lg,
-    paddingHorizontal: Spacing.md,
-    height: 52,
+    paddingHorizontal: Spacing.base,
+    height: 58,
   },
   triggerIconBg: {
     width: 32,
@@ -258,31 +261,29 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     color: Colors.textTertiary,
   },
 
-  // Selected patient row
-  selectedRow: {
+  // Selected patient — the whole card re-opens the picker, so it carries a
+  // chevron rather than a clear button.
+  selectedCard: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: Spacing.md,
     backgroundColor: Colors.surface,
     borderRadius: BorderRadius.lg,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: Colors.primary,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    gap: Spacing.md,
-    ...Shadows.sm,
-    shadowColor: Colors.primary,
+    padding: Spacing.base,
   },
   selectedAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: Colors.primaryFaded,
     justifyContent: 'center',
     alignItems: 'center',
   },
   selectedAvatarText: {
     color: Colors.primary,
-    fontWeight: Typography.bold,
+    fontWeight: Typography.semibold,
     fontSize: Typography.base,
   },
   selectedInfo: {
@@ -290,21 +291,13 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
   },
   selectedName: {
     fontSize: Typography.base,
-    fontWeight: Typography.bold,
-    color: Colors.primaryDark,
+    fontWeight: Typography.semibold,
+    color: Colors.text,
   },
-  selectedPhone: {
+  selectedMeta: {
     fontSize: Typography.xs,
-    color: Colors.primary,
+    color: Colors.textSecondary,
     marginTop: 2,
-  },
-  clearButtonBg: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: Colors.borderLight,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
 
   errorText: {
