@@ -169,6 +169,7 @@ React Contexts only (no Redux/Zustand), in `src/contexts/`:
 - **NetworkContext:** NetInfo listener, triggers sync, exposes `isOnline` / `pendingSyncCount` / `isSyncing` via `useNetwork()`. No screen shows sync state yet.
 - **AlertContext:** `useAlert().showAlert()` for confirmations; rendered by `CustomAlert`. Use it instead of `Alert.alert`.
 - **ToastContext:** `useToast()` for transient success/error/warning messages.
+- **ThemeContext:** `useTheme()` for `Colors`/`Shadows`/`mode`/`setMode`. Outermost provider (inside `SafeAreaProvider`) so `CustomAlert` and `Toast` are themed. See Dark mode below.
 
 ### Auth details
 
@@ -185,14 +186,50 @@ React Contexts only (no Redux/Zustand), in `src/contexts/`:
 
 ### UI / design system
 
-No external UI library. All design tokens (colors, typography, spacing, shadows, border radii, `STACK_HEADER_OPTIONS`) are in `src/constants/theme.ts`. Never hardcode colors or sizes. Primary color: `#0D9488` (healthcare teal). Form option lists (gender, visit type, statuses, document categories, etc.) are in `src/constants/options.ts`.
+No external UI library. Theme-invariant tokens (typography, spacing, border radii) are in `src/constants/theme.ts`. Never hardcode colors or sizes. Primary color: `#0D9488` (healthcare teal). Form option lists (gender, visit type, statuses, document categories, etc.) are in `src/constants/options.ts`.
+
+**Colors and shadows are theme-dependent and only come from a hook.** There is no static `Colors` export — see Dark mode below.
 
 Shared components in `src/components/ui/`:
 - **Actions and dialogs:** `ActionMenu`, `Button`, `CancelSeriesDialog`, `CustomAlert`, `SuccessModal` (uses `SuccessCheckmark`), `Toast`.
 - **Inputs:** `ChipSelector`, `DateTimePicker`, `Input`, `PatientSearchPicker` (uses `SearchFilter`), `StatusToggle`.
-- **Display:** `EmptyState`, `LoadingScreen`, `ProfileMenu` (exports `ProfileMenuButton`), `StatusBadge`.
+- **Display:** `EmptyState`, `LoadingScreen`, `ProfileMenu` (exports `ProfileMenuButton`), `ScreenHeader`, `StatusBadge`.
+
+`ScreenHeader` is every screen's header: a teal gradient hero (`primaryFill` → `primaryDeep`) with rounded bottom corners, set as React Navigation's `header` option rather than styling the default bar — in `useStackHeaderOptions()` for the six stacks, and inline in `(tabs)/_layout.tsx`. Consequences:
+- The hero is a dark surface in **both** themes, so anything on it (titles, back arrow, every screen's `headerRight`) uses `textInverse`, never `text` or `primary`.
+- `headerLeft`, `headerTitle` elements and `headerTintColor` in screen options are ignored; a screen that needs a back arrow passes `onBack`, and the `profile` tab does exactly that.
+- It renders `<StatusBar style="light" />`, which `(auth)/_layout.tsx` resets for the header-less auth screens.
+- `HERO_HEADER_CONTENT_HEIGHT` is the height below the status bar; `ProfileMenu` anchors its pop-out on it.
 
 Outside `ui/` are `src/components/UpdateRequiredModal.tsx` and `src/components/SplashScreen.tsx` (an animated JS splash).
+
+### Dark mode
+
+Light/Dark/System, chosen on `profile/appearance.tsx` and persisted in AsyncStorage (`app_theme`). Pure logic lives in `src/lib/themePreference.ts` (unit-tested); the palettes are in `src/constants/colors.ts`; the provider is `src/contexts/ThemeContext.tsx`.
+
+Styles are built per theme and cached, so a file's style body is written exactly as it was when `Colors` was a module import:
+
+```tsx
+export default function Screen() {
+  const { Colors, Shadows, styles } = useStyles();   // one hook — styles AND colors
+  return <Ionicons color={Colors.primary} />;
+}
+
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
+  container: { backgroundColor: Colors.background },
+}));
+```
+
+- `makeStyles(fn)` wraps `StyleSheet.create`; `makeThemed(fn)` is for theme-derived objects `StyleSheet.create` can't hold (nested `Record` maps — see `Button`, `StatusBadge`, `Toast`).
+- Both cache on the theme object in a module-level `Map`, so a factory runs at most twice per process. Returned `styles`/`Colors`/`Shadows` are stable, so they're safe (and required) in hook dep arrays.
+- Call the hook as the **first statement** of the component, above any early return.
+- `useStackHeaderOptions()` replaces the old `STACK_HEADER_OPTIONS` constant in the six stack `_layout.tsx` files. It lives in `src/components/ui/ScreenHeader.tsx`, not in `theme.ts`, because it returns a component.
+- Adding a color means adding the key to **both** palettes — `ColorPalette` makes a missed key a compile error.
+- Two token rules: `textInverse` and the `*OnDark` tokens are identical in both palettes (they mean "content on a teal/dark fill", not "inverted"). `primaryDark` and `warningDeep` mean *emphasis*, so they are **lighter** than their base in the dark palette.
+- Dark `Shadows.*` carry a hairline border, because shadows don't read on dark. That reaches every call site via the existing `...Shadows.x` spreads.
+- `Appearance.setColorScheme()` is used so native surfaces (iOS keyboard, native pickers) follow the app. It must be cleared with `null` **before** reading `getColorScheme()` back, or 'system' sticks on the last forced value.
+- **PDF/HTML output stays light in both themes** — `src/lib/invoiceTemplate.ts`, `patient/summary/[id].tsx` and `profile/data-export.tsx` keep hardcoded hex on purpose. `invoiceTemplate.ts`'s `getStatusColor` looks like `StatusBadge`'s status map; don't convert it.
+- Known gap: the Android window background (`app.json`) is static, so it can't follow the theme without adding `expo-system-ui`.
 
 ### Database
 
