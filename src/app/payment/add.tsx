@@ -159,7 +159,6 @@ export default function AddPaymentScreen() {
               setPatientId(patient.id);
               if (errors.patientId) setErrors((prev) => ({ ...prev, patientId: '' }));
             }}
-            onClear={() => setPatientId('')}
             error={errors.patientId}
           />
         </View>

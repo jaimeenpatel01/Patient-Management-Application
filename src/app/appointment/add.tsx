@@ -231,7 +231,6 @@ export default function AppointmentFormScreen() {
             loading={isLoadingPatients}
             value={selectedPatientId}
             onSelect={(patient) => setSelectedPatientId(patient.id)}
-            onClear={() => setSelectedPatientId(null)}
             error={errors.patient}
             placeholder="Select patient"
           />
