@@ -3,7 +3,6 @@ import {
   View,
   Text,
   ScrollView,
-  StyleSheet,
   Alert,
   TouchableOpacity,
   ActivityIndicator,
@@ -12,7 +11,7 @@ import { useLocalSearchParams, useRouter, useFocusEffect, Stack } from 'expo-rou
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { getPatientById, deletePatient } from '@/services/offline/patientService.offline';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { getInitials } from '@/lib/formatters';
@@ -34,6 +33,7 @@ function getGenderDisplay(gender: string | null): string {
 
 
 function InfoRow({ icon, label, value, copyable }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string | null, copyable?: boolean }) {
+  const { Colors, styles } = useStyles();
   const { showAlert } = useAlert();
   const handleCopy = async () => {
     if (value) {
@@ -64,6 +64,7 @@ function InfoRow({ icon, label, value, copyable }: { icon: keyof typeof Ionicons
 }
 
 export default function PatientDetailScreen() {
+  const { Colors, styles } = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { showAlert } = useAlert();
@@ -152,7 +153,7 @@ export default function PatientDetailScreen() {
               onPress={() => router.push(`/patient/edit/${patient.id}` as any)}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <Ionicons name="create-outline" size={24} color={Colors.primary} />
+              <Ionicons name="create-outline" size={24} color={Colors.textInverse} />
             </TouchableOpacity>
           ),
         }}
@@ -299,7 +300,7 @@ export default function PatientDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -452,4 +453,4 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginTop: 2,
   },
-});
+}));

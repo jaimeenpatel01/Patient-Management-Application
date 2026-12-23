@@ -1,0 +1,133 @@
+import React, { useMemo } from 'react';
+import { Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
+import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getHeaderTitle } from '@react-navigation/elements';
+import type { NativeStackHeaderProps } from '@react-navigation/native-stack';
+
+import { BorderRadius, Spacing, Typography, makeStyles, useTheme } from '@/constants/theme';
+import { withAlpha } from '@/lib/colorUtils';
+
+const ROW_HEIGHT = 40;
+const BACK_BUTTON_SIZE = 36;
+
+/**
+ * Height of the hero below the status bar. Anything that has to sit under the
+ * header without measuring it — the ProfileMenu pop-out — anchors on this.
+ */
+export const HERO_HEADER_CONTENT_HEIGHT = Spacing.sm + ROW_HEIGHT + Spacing.lg;
+
+type ScreenHeaderProps = {
+  title: string;
+  onBack?: () => void;
+  right?: React.ReactNode;
+};
+
+/**
+ * The teal gradient hero used as every screen's header, in place of React
+ * Navigation's default bar. It is a dark surface in BOTH themes, so everything
+ * on it uses the `textInverse` tokens rather than the theme's own text colours.
+ */
+export function ScreenHeader({ title, onBack, right }: ScreenHeaderProps) {
+  const { Colors, styles } = useStyles();
+  const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+
+  return (
+    <LinearGradient
+      colors={[Colors.primaryFill, Colors.primaryDeep]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={[styles.hero, { paddingTop: insets.top }]}
+    >
+      {/* The hero is dark in both themes, so the root layout's light/dark bar
+          setting is wrong over it. */}
+      <StatusBar style="light" />
+
+      <View style={styles.row}>
+        {onBack ? (
+          <TouchableOpacity
+            onPress={onBack}
+            hitSlop={8}
+            style={styles.back}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.back')}
+          >
+            <Ionicons name="arrow-back" size={20} color={Colors.textInverse} />
+          </TouchableOpacity>
+        ) : null}
+
+        <Text style={[styles.title, onBack ? styles.titleWithBack : null]} numberOfLines={1}>
+          {title}
+        </Text>
+
+        {right}
+      </View>
+    </LinearGradient>
+  );
+}
+
+/**
+ * Shared header options for Stack navigators across route groups.
+ *
+ * Memoised because react-navigation recomputes every screen's options when the
+ * `screenOptions` identity changes, which shows up as header flicker.
+ */
+export function useStackHeaderOptions() {
+  const { Colors } = useTheme();
+
+  return useMemo(
+    () => ({
+      header: ({ options, route, back, navigation }: NativeStackHeaderProps) => (
+        <ScreenHeader
+          title={getHeaderTitle(options, route.name)}
+          onBack={back ? navigation.goBack : undefined}
+          right={options.headerRight?.({ tintColor: Colors.textInverse, canGoBack: !!back })}
+        />
+      ),
+      contentStyle: { backgroundColor: Colors.background },
+    }),
+    [Colors]
+  );
+}
+
+const useStyles = makeStyles(({ Colors }) => ({
+  hero: {
+    borderBottomLeftRadius: BorderRadius['2xl'],
+    borderBottomRightRadius: BorderRadius['2xl'],
+  },
+  row: {
+    height: ROW_HEIGHT,
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  back: {
+    width: BACK_BUTTON_SIZE,
+    height: BACK_BUTTON_SIZE,
+    borderRadius: BorderRadius.full,
+    backgroundColor: withAlpha(Colors.textInverse, 0.16),
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: {
+    flex: 1,
+    fontSize: Typography['2xl'],
+    fontWeight: Typography.bold,
+    letterSpacing: -0.4,
+    color: Colors.textInverse,
+  },
+  // Pushed down a step when a back button shares the row, so a long screen
+  // name still fits on one line.
+  titleWithBack: {
+    fontSize: Typography.xl,
+    fontWeight: Typography.semibold,
+    letterSpacing: -0.2,
+  },
+}));

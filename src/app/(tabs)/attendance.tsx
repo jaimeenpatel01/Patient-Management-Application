@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, SectionList, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, Text, SectionList, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
 import { useRouter, useFocusEffect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -7,7 +7,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useAlert } from '@/contexts/AlertContext';
 import { getAttendances, deleteAttendance } from '@/services/offline/attendanceService.offline';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
+import { useTabBarMetrics } from '@/hooks/useTabBarMetrics';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { formatTime12Hour, groupItemsByDate, toLocalDateString } from '@/lib/formatters';
@@ -75,6 +76,8 @@ async function shareAttendanceAsCalendarEvent(attendance: Attendance): Promise<v
 }
 
 export default function AttendanceScreen() {
+  const { Colors, Shadows, styles } = useStyles();
+  const { overlayHeight } = useTabBarMetrics();
   const router = useRouter();
   const { showAlert } = useAlert();
   
@@ -194,38 +197,35 @@ export default function AttendanceScreen() {
   const renderCard = useCallback(({ item }: { item: Attendance }) => {
     return (
       <View style={[styles.card, Shadows.md]}>
-        <View style={styles.cardAccent} />
-        <View style={styles.cardContent}>
-          <View style={styles.cardHeader}>
-            <View style={styles.patientInfo}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>
-                  {item.patient?.full_name?.charAt(0).toUpperCase() || '?'}
-                </Text>
-              </View>
-              <View>
-                <Text style={styles.patientName}>{item.patient?.full_name || 'Unknown Patient'}</Text>
-                <View style={styles.dateTimeRow}>
-                  <Ionicons name="time-outline" size={14} color={Colors.textSecondary} />
-                  <Text style={styles.dateTimeText}>{formatTime12Hour(item.attendance_time)}</Text>
-                </View>
-              </View>
+        <View style={styles.cardHeader}>
+          <View style={styles.patientInfo}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>
+                {item.patient?.full_name?.charAt(0).toUpperCase() || '?'}
+              </Text>
             </View>
-            <View style={styles.actionsContainer}>
-              <TouchableOpacity onPress={() => setActiveActionId(item.id)} style={styles.actionBtn}>
-                <Ionicons name="ellipsis-vertical" size={20} color={Colors.textSecondary} />
-              </TouchableOpacity>
+            <View>
+              <Text style={styles.patientName}>{item.patient?.full_name || 'Unknown Patient'}</Text>
+              <View style={styles.dateTimeRow}>
+                <Ionicons name="time-outline" size={14} color={Colors.textSecondary} />
+                <Text style={styles.dateTimeText}>{formatTime12Hour(item.attendance_time)}</Text>
+              </View>
             </View>
           </View>
-          {item.notes ? (
-            <View style={styles.notesContainer}>
-              <Text style={styles.notesText} numberOfLines={2}>{item.notes}</Text>
-            </View>
-          ) : null}
+          <View style={styles.actionsContainer}>
+            <TouchableOpacity onPress={() => setActiveActionId(item.id)} style={styles.actionBtn}>
+              <Ionicons name="ellipsis-vertical" size={20} color={Colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
         </View>
+        {item.notes ? (
+          <View style={styles.notesContainer}>
+            <Text style={styles.notesText} numberOfLines={2}>{item.notes}</Text>
+          </View>
+        ) : null}
       </View>
     );
-  }, []);
+  }, [styles, Colors, Shadows]);
 
   if (isLoading && !isRefreshing) {
     return (
@@ -240,8 +240,8 @@ export default function AttendanceScreen() {
       <Tabs.Screen 
         options={{ 
           headerRight: () => (
-            <TouchableOpacity onPress={() => setShowDatePicker(true)} style={{ marginRight: Spacing.base, padding: Spacing.xs }}>
-              <Ionicons name="calendar-outline" size={24} color={Colors.primary} />
+            <TouchableOpacity onPress={() => setShowDatePicker(true)} style={{ padding: Spacing.xs }}>
+              <Ionicons name="calendar-outline" size={24} color={Colors.textInverse} />
             </TouchableOpacity>
           )
         }} 
@@ -268,8 +268,8 @@ export default function AttendanceScreen() {
             <View style={styles.sectionHeaderLine} />
           </View>
         )}
-        contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} />}
+        contentContainerStyle={[styles.listContent, { paddingBottom: overlayHeight }]}
+        refreshControl={<RefreshControl progressBackgroundColor={Colors.surface} refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} />}
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.5}
         ListFooterComponent={
@@ -327,14 +327,14 @@ export default function AttendanceScreen() {
         ]}
       />
 
-      <TouchableOpacity style={styles.fab} onPress={() => router.push('/attendance/add' as any)} activeOpacity={0.8}>
+      <TouchableOpacity style={[styles.fab, { bottom: overlayHeight }]} onPress={() => router.push('/attendance/add' as any)} activeOpacity={0.8}>
         <Ionicons name="add" size={28} color={Colors.textInverse} />
       </TouchableOpacity>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
   centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   listContent: { padding: Spacing.base, paddingBottom: Spacing['6xl'], paddingTop: Spacing.md },
@@ -390,16 +390,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceElevated,
     borderRadius: BorderRadius.xl,
     marginBottom: Spacing.md,
-    flexDirection: 'row',
     overflow: 'hidden',
-    borderWidth: 0,
-  },
-  cardAccent: {
-    width: 6,
-    backgroundColor: Colors.info,
-  },
-  cardContent: {
-    flex: 1,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
     padding: Spacing.base,
   },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
@@ -418,7 +411,7 @@ const styles = StyleSheet.create({
   notesText: { fontSize: Typography.sm, color: Colors.textSecondary, fontStyle: 'italic' },
   fab: {
     position: 'absolute', bottom: Spacing.xl, right: Spacing.lg,
-    width: 56, height: 56, borderRadius: 28, backgroundColor: Colors.primary,
+    width: 56, height: 56, borderRadius: 28, backgroundColor: Colors.primaryFill,
     justifyContent: 'center', alignItems: 'center', ...Shadows.xl,
   },
-});
+}));

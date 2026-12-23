@@ -1,20 +1,22 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, TouchableWithoutFeedback } from 'react-native';
+import { View, Text, Modal, TouchableOpacity, TouchableWithoutFeedback } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
+import { HERO_HEADER_CONTENT_HEIGHT } from './ScreenHeader';
 
-const HEADER_HEIGHT = 56;
 const TRIGGER_ICON_SIZE = 22;
 const ARROW_SIZE = 10;
 const MENU_RIGHT = Spacing.md;
-// Centre of the trigger icon, measured from the screen's right edge.
-const TRIGGER_CENTER_FROM_RIGHT = Spacing.base + Spacing.xs + TRIGGER_ICON_SIZE / 2;
+// Centre of the trigger icon, measured from the screen's right edge. Spacing.lg
+// is the hero header row's own horizontal padding, which the trigger sits in.
+const TRIGGER_CENTER_FROM_RIGHT = Spacing.lg + Spacing.xs + TRIGGER_ICON_SIZE / 2;
 
 /** Header kebab button that opens a small pop-out (with a pointer) linking to Profile. */
 export function ProfileMenuButton() {
+  const { Colors, styles } = useStyles();
   const [visible, setVisible] = useState(false);
   const { t } = useTranslation();
   const router = useRouter();
@@ -35,13 +37,13 @@ export function ProfileMenuButton() {
         accessibilityRole="button"
         accessibilityLabel={t('profileMenu.open')}
       >
-        <Ionicons name="ellipsis-vertical" size={TRIGGER_ICON_SIZE} color={Colors.textSecondary} />
+        <Ionicons name="ellipsis-vertical" size={TRIGGER_ICON_SIZE} color={Colors.textInverse} />
       </TouchableOpacity>
 
       <Modal visible={visible} transparent statusBarTranslucent animationType="fade" onRequestClose={close}>
         <TouchableWithoutFeedback onPress={close}>
           <View style={styles.overlay}>
-            <View style={[styles.menu, { top: insets.top + HEADER_HEIGHT - Spacing.xs }]}>
+            <View style={[styles.menu, { top: insets.top + HERO_HEADER_CONTENT_HEIGHT - Spacing.xs }]}>
               <View style={styles.arrow} />
               <TouchableOpacity style={styles.row} onPress={openProfile} activeOpacity={0.6}>
                 <Ionicons name="person-outline" size={18} color={Colors.primary} />
@@ -56,9 +58,8 @@ export function ProfileMenuButton() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   trigger: {
-    marginRight: Spacing.base,
     padding: Spacing.xs,
   },
   overlay: {
@@ -98,4 +99,4 @@ const styles = StyleSheet.create({
     fontWeight: Typography.semibold,
     color: Colors.text,
   },
-});
+}));
