@@ -72,6 +72,11 @@ async function readJson(req) {
 // (or 012_subscriptions.sql) hasn't been applied to this database yet.
 const MISSING_CODES = new Set(['PGRST202', 'PGRST205', '42883', '42P01']);
 
+// Mirrors HISTORY_MONTHS in src/lib/appointmentWindow.ts — how much appointment
+// history the app shows. Keep the two in step: purging more than the app shows
+// would delete appointments a doctor can still see.
+const HISTORY_MONTHS = 2;
+
 class DbError extends Error {
   constructor(error) {
     super(error.message);
@@ -114,6 +119,10 @@ async function handleApi(req, res, url) {
         .maybeSingle();
       if (error) throw new DbError(error);
       return send(res, 200, { settings: data, app_version: await readAppVersion() });
+    }
+    // Maintenance tab: answers 501 { disabled: true } until 018_appointment_retention.sql is applied.
+    if (pathname === '/api/appointment-retention') {
+      return send(res, 200, await rpc('admin_old_appointment_stats', { p_months: HISTORY_MONTHS }));
     }
     // Settings tab: answers 501 { disabled: true } until 016_billing_settings.sql is applied.
     if (pathname === '/api/settings') {
@@ -160,6 +169,15 @@ async function handleApi(req, res, url) {
         p_current_period_end: body.current_period_end || null,
       });
       return send(res, 200, { ok: true });
+    }
+    // Permanently deletes appointments older than the retention window. The
+    // body has to name the cutoff the portal showed, so a stale page can't
+    // purge against a window the operator never saw.
+    if (pathname === '/api/appointment-retention/purge') {
+      if (body.confirm_months !== HISTORY_MONTHS) {
+        return send(res, 400, { error: `Expected confirm_months: ${HISTORY_MONTHS}` });
+      }
+      return send(res, 200, await rpc('admin_purge_old_appointments', { p_months: HISTORY_MONTHS }));
     }
     if (pathname === '/api/app-settings') {
       const error = validateAppSettings(body);

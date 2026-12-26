@@ -9,9 +9,20 @@ import type {
 } from '@/types';
 
 export interface AppointmentFilters {
+  /** A single day, YYYY-MM-DD. Takes the place of fromDate/toDate. */
   date?: string;
+  /** Inclusive lower bound, YYYY-MM-DD. */
+  fromDate?: string;
+  /** Inclusive upper bound, YYYY-MM-DD. */
+  toDate?: string;
   patientId?: string;
   status?: AppointmentStatus;
+  /**
+   * Day ordering, 'asc' by default. Times always read ascending within a day,
+   * so a past day still lists morning-to-evening while the days themselves
+   * run newest-first.
+   */
+  direction?: 'asc' | 'desc';
 }
 
 export interface CreateAppointmentSeriesInput {
@@ -41,10 +52,12 @@ export async function getAppointments(
     .from('appointments')
     .select(APPOINTMENT_SELECT)
     .eq('doctor_id', user.id)
-    .order('appointment_date', { ascending: true })
+    .order('appointment_date', { ascending: filters.direction !== 'desc' })
     .order('appointment_time', { ascending: true });
 
   if (filters.date) query = query.eq('appointment_date', filters.date);
+  if (filters.fromDate) query = query.gte('appointment_date', filters.fromDate);
+  if (filters.toDate) query = query.lte('appointment_date', filters.toDate);
   if (filters.patientId) query = query.eq('patient_id', filters.patientId);
   if (filters.status) query = query.eq('status', filters.status);
 

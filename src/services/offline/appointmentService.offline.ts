@@ -42,6 +42,20 @@ async function enrichWithPatientName(records: Appointment[]): Promise<Appointmen
 
 // ─── getAppointments ───────────────────────────────────────────────────────────
 
+/**
+ * Folds a freshly fetched page into the cached collection.
+ *
+ * The Upcoming and Past segments each fetch their own slice of the calendar,
+ * so replacing the collection would let whichever segment loaded last wipe the
+ * other's records out of the cache. Merging keeps the whole warmed window.
+ */
+async function mergeIntoCache(records: Appointment[]): Promise<void> {
+  const cached = (await offlineCache.getCollection<Appointment>(ENTITY)) ?? [];
+  const byId = new Map(cached.map((a) => [a.id, a]));
+  for (const record of records) byId.set(record.id, record);
+  await offlineCache.setCollection<Appointment>(ENTITY, [...byId.values()]);
+}
+
 export async function getAppointments(
   filters: AppointmentFilters = {},
   page = 0,
@@ -51,8 +65,10 @@ export async function getAppointments(
     try {
       const result = await appointmentService.getAppointments(filters, page, pageSize);
       if (!result.error && result.data) {
-        if (Object.keys(filters).length === 0 && page === 0) {
-          await offlineCache.setCollection<Appointment>(ENTITY, result.data);
+        // The first page of either segment is worth caching; a per-patient or
+        // per-status lookup is too narrow to stand in for the collection.
+        if (page === 0 && !filters.patientId && !filters.status) {
+          await mergeIntoCache(result.data);
         }
       }
       return result;
@@ -66,12 +82,16 @@ export async function getAppointments(
 
   let filtered = cached;
   if (filters.date) filtered = filtered.filter((a) => a.appointment_date === filters.date);
+  if (filters.fromDate) filtered = filtered.filter((a) => a.appointment_date >= filters.fromDate!);
+  if (filters.toDate) filtered = filtered.filter((a) => a.appointment_date <= filters.toDate!);
   if (filters.patientId) filtered = filtered.filter((a) => a.patient_id === filters.patientId);
   if (filters.status) filtered = filtered.filter((a) => a.status === filters.status);
 
+  // Mirrors the server ordering: days follow `direction`, times always ascend.
+  const dateOrder = filters.direction === 'desc' ? -1 : 1;
   filtered = [...filtered].sort((a, b) => {
     const dateCmp = a.appointment_date.localeCompare(b.appointment_date);
-    if (dateCmp !== 0) return dateCmp;
+    if (dateCmp !== 0) return dateCmp * dateOrder;
     return a.appointment_time.localeCompare(b.appointment_time);
   });
 
