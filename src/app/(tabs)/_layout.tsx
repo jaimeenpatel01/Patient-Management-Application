@@ -1,50 +1,46 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BlurView } from 'expo-blur';
 
-import { Colors, Typography, Shadows, Spacing } from '@/constants/theme';
+import { getHeaderTitle } from '@react-navigation/elements';
+
+import { Spacing, makeStyles } from '@/constants/theme';
+import { withAlpha } from '@/lib/colorUtils';
+import { useTabBarMetrics } from '@/hooks/useTabBarMetrics';
 import { ProfileMenuButton } from '@/components/ui/ProfileMenu';
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
-// Material 3 style: a tinted pill behind the active icon.
+// Material 3 style: a tinted pill behind the active icon, now with a glass rim.
+// Labels are hidden for now — see tabOptions() below — so this is the bar's
+// only tab content.
 function PillIcon({ name, focused, color }: { name: IoniconName; focused: boolean; color: string }) {
+  const { styles } = useStyles();
   return (
     <View style={[styles.pill, focused && styles.pillActive]}>
-      <Ionicons name={name} size={22} color={color} />
+      <Ionicons name={name} size={24} color={color} />
     </View>
   );
 }
 
-function TabLabel({ label, focused, color }: { label: string; focused: boolean; color: string }) {
-  return (
-    <Text
-      numberOfLines={1}
-      adjustsFontSizeToFit
-      minimumFontScale={0.85}
-      allowFontScaling={false}
-      style={[styles.label, { color }, focused && styles.labelActive]}
-    >
-      {label}
-    </Text>
-  );
-}
-
 export default function TabLayout() {
+  const { Colors, isDark, styles } = useStyles();
   const { t } = useTranslation();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-  // The gesture handle only needs part of the system inset; using all of it makes the bar too tall.
-  const bottomPadding = Math.max(insets.bottom - Spacing.sm, Spacing.xs);
+  const { pillHeight, marginBottom } = useTabBarMetrics();
+
+  // The blur's own tint wash — read by `tabBarBackground` below. Kept in the
+  // component body (not the cached stylesheet) since BlurView wants a plain
+  // colour, not a processed style object.
+  const glassTint = withAlpha(Colors.surface, isDark ? 0.42 : 0.55);
 
   const tabOptions = (key: string, icon: IoniconName, activeIcon: IoniconName) => ({
     title: t(`tabs.${key}`),
-    tabBarLabel: ({ focused, color }: { focused: boolean; color: string }) => (
-      <TabLabel label={t(`tabBar.${key}`)} focused={focused} color={color} />
-    ),
     tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) => (
       <PillIcon name={focused ? activeIcon : icon} focused={focused} color={color} />
     ),
@@ -54,29 +50,42 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: true,
-        headerStyle: {
-          backgroundColor: Colors.surface,
-        },
-        headerTitleStyle: {
-          fontWeight: Typography.semibold,
-          fontSize: Typography.lg,
-          color: Colors.text,
-        },
-        headerShadowVisible: false,
+        header: ({ options, route }) => (
+          <ScreenHeader
+            title={getHeaderTitle(options, route.name)}
+            right={options.headerRight?.({ canGoBack: false })}
+          />
+        ),
         tabBarActiveTintColor: Colors.primaryDark,
         tabBarInactiveTintColor: Colors.tabInactive,
-        tabBarLabelPosition: 'below-icon',
+        // Labels hidden for now — icon-only dock. tabOptions() below sets no
+        // tabBarLabel, so this suppresses React Navigation's own default
+        // text label rather than leaving it to fall back in.
+        tabBarShowLabel: false,
+        // Floats above the screen (no layout space reserved), so the blur
+        // behind it has real scrolled content to blur. Tab screens pad their
+        // bottom content for this via useTabBarMetrics().
         tabBarStyle: {
-          backgroundColor: Colors.surface,
-          borderTopWidth: 0,
-          ...Shadows.lg,
-          shadowOffset: { width: 0, height: -4 },
-          // Inset the row so the five tabs sit closer together instead of spanning edge to edge.
-          paddingHorizontal: Spacing.md,
-          paddingTop: Spacing.xs + 2,
-          paddingBottom: bottomPadding,
-          height: 40 + bottomPadding,
+          ...styles.bar,
+          height: pillHeight,
+          borderRadius: pillHeight / 2,
+          bottom: marginBottom,
         },
+        tabBarBackground: () => (
+          <BlurView
+            // Remounted per scheme on purpose. The native BlurView captures the
+            // window background ONCE, as it attaches, and uses it to clear each
+            // blurred frame; ThemeProvider replaces that window background on
+            // every theme change (expo-system-ui calls
+            // `decorView.setBackgroundColor`). Reusing the view would leave the
+            // dock clearing to the previous theme's colour.
+            key={isDark ? 'dark' : 'light'}
+            tint={isDark ? 'dark' : 'light'}
+            intensity={isDark ? 55 : 68}
+            experimentalBlurMethod="dimezisBlurView"
+            style={[StyleSheet.absoluteFill, { backgroundColor: glassTint }]}
+          />
+        ),
         tabBarIconStyle: styles.iconSlot,
         tabBarItemStyle: styles.item,
       }}
@@ -85,7 +94,14 @@ export default function TabLayout() {
         name="index"
         options={{
           ...tabOptions('dashboard', 'grid-outline', 'grid'),
-          headerRight: () => <ProfileMenuButton />,
+          // The kebab stays rightmost: ProfileMenu's pop-out arrow is positioned
+          // from the screen edge and assumes its trigger is the last item.
+          headerRight: () => (
+            <>
+              <ThemeToggleButton />
+              <ProfileMenuButton />
+            </>
+          ),
         }}
       />
       <Tabs.Screen name="patients" options={tabOptions('patients', 'people-outline', 'people')} />
@@ -94,7 +110,7 @@ export default function TabLayout() {
         options={tabOptions('attendance', 'checkmark-circle-outline', 'checkmark-circle')}
       />
       <Tabs.Screen
-        name="appointments" 
+        name="appointments"
         options={tabOptions('appointments', 'calendar-outline', 'calendar')}
       />
       <Tabs.Screen name="payments" options={tabOptions('payments', 'wallet-outline', 'wallet')} />
@@ -104,16 +120,13 @@ export default function TabLayout() {
         options={{
           title: t('tabs.profile'),
           href: null,
-          headerLeft: () => (
-            <TouchableOpacity
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-              hitSlop={12}
-              style={styles.backButton}
-              accessibilityRole="button"
-              accessibilityLabel={t('common.back')}
-            >
-              <Ionicons name="arrow-back" size={24} color={Colors.text} />
-            </TouchableOpacity>
+          tabBarStyle: { display: 'none' },
+          // Pushed, not switched to, so unlike the other tabs it gets a back arrow.
+          header: ({ options, route }) => (
+            <ScreenHeader
+              title={getHeaderTitle(options, route.name)}
+              onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+            />
           ),
         }}
       />
@@ -121,33 +134,46 @@ export default function TabLayout() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows, isDark }) => ({
+  bar: {
+    position: 'absolute',
+    // The dock's width lives in `start`/`end`, not `left`/`right`/`width`:
+    // React Navigation pins the bar with `start: 0, end: 0`, and RN gives
+    // `start`/`end` precedence over `left`/`right`, so those are ignored here.
+    // Equal values on both sides are what centres it.
+    start: '8%',
+    end: '8%',
+    backgroundColor: 'transparent',
+    overflow: 'hidden',
+    ...Shadows.lg,
+    // After the spread: `Shadows` declares `borderWidth`/`borderColor` in both
+    // themes, so a border set before it would be overwritten.
+    borderWidth: 1,
+    borderColor: Colors.border,
+    // A brighter top edge reads as light catching the rim of the glass.
+    borderTopColor: withAlpha(Colors.textInverse, isDark ? 0.22 : 0.55),
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: isDark ? 1 : 0.18,
+    paddingHorizontal: Spacing.sm,
+    alignItems: 'center',
+  },
   item: {
     paddingHorizontal: 0,
   },
   iconSlot: {
-    width: 56,
-    height: 30,
+    width: 40,
+    height: 50,
   },
   pill: {
-    width: 56,
-    height: 30,
-    borderRadius: 15,
+    width: 50,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pillActive: {
-    backgroundColor: Colors.primaryFaded,
+    backgroundColor: withAlpha(Colors.primary, isDark ? 0.22 : 0.16),
+    borderWidth: 1,
+    borderColor: withAlpha(Colors.primary, isDark ? 0.4 : 0.3),
   },
-  label: {
-    fontSize: Typography.xs,
-    fontWeight: Typography.medium,
-    marginTop: 2,
-  },
-  labelActive: {
-    fontWeight: Typography.bold,
-  },
-  backButton: {
-    marginLeft: Spacing.md,
-  },
-});
+}));

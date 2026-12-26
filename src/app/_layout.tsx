@@ -1,27 +1,27 @@
 import '@/lib/i18n';
 
-import React, { useRef, useEffect, useState } from 'react';
-import {
-  Animated,
-  Image,
-  StyleSheet,
-  View,
-} from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  ThemeProvider as NavigationThemeProvider,
+  DarkTheme as NavigationDarkTheme,
+  DefaultTheme as NavigationDefaultTheme,
+} from '@react-navigation/native';
 import * as SplashScreen from 'expo-splash-screen';
 
 import { AuthProvider } from '@/contexts/AuthContext';
 import { AlertProvider } from '@/contexts/AlertContext';
 import { ToastProvider } from '@/contexts/ToastContext';
 import { NetworkProvider } from '@/contexts/NetworkContext';
+import { ThemeProvider, useTheme } from '@/contexts/ThemeContext';
+import { OnboardingProvider, useOnboarding } from '@/contexts/OnboardingContext';
 import { CustomAlert } from '@/components/ui/CustomAlert';
 import { Toast } from '@/components/ui/Toast';
 import Constants from 'expo-constants';
 import { useAuth } from '@/hooks/useAuth';
 import { LoadingScreen } from '@/components/ui/LoadingScreen';
-import { Colors } from '@/constants/theme';
 import AnimatedSplash from '@/components/SplashScreen';
 import { UpdateRequiredModal } from '@/components/UpdateRequiredModal';
 import { getAppSettings } from '@/services/appSettingsService';
@@ -30,35 +30,83 @@ import { isVersionBelow } from '@/lib/version';
 // Keep the native splash visible until we're ready to show our JS one.
 SplashScreen.preventAutoHideAsync();
 
-// ─── Root navigator ───────────────────────────────────────────────────────────
-function RootNavigator() {
-  const { session, profile, isLoading, isFirstTimeGoogleSignIn } = useAuth();
+// ─── Auth redirects ───────────────────────────────────────────────────────────
+// Deliberately a sibling of the navigator rather than the component that renders
+// it. `useSegments()` subscribes to the router store, so whoever calls it
+// re-renders on EVERY navigation anywhere in the app — including the deep ones,
+// since the segment array walks the whole nested state. While this lived in
+// RootNavigator, each push and pop re-ran `<Stack>`'s render, which rebuilds
+// react-navigation's descriptors for every root route and re-pushes
+// `contentStyle` onto the native screens that are still mid-animation. Here the
+// re-render costs nothing, because the component paints nothing.
+function AuthRedirects() {
+  const { session, profile, isLoading } = useAuth();
+  const { hasSeen: hasSeenOnboarding, isReady: onboardingReady } = useOnboarding();
   const segments = useSegments();
   const router = useRouter();
 
-  React.useEffect(() => {
-    if (isLoading) return;
+  useEffect(() => {
+    // Waiting on the stored walkthrough flag too, so a first-launch user is
+    // never shown the tabs for a frame before the tour replaces them.
+    if (isLoading || !onboardingReady) return;
 
     const inAuthGroup = segments[0] === '(auth)';
+    const inOnboarding = segments[0] === '(onboarding)';
     const isResetPasswordFlow =
       inAuthGroup &&
       (segments[1] === 'reset-password' || segments[1] === 'forgot-password');
 
-    if (!session && !inAuthGroup) {
-      router.replace('/(auth)/login');
-    } else if (session) {
-      const isGoogleUser = session.user.app_metadata?.provider === 'google';
-      const isProfileComplete = profile && profile.phone;
-
-      if (isGoogleUser && !isProfileComplete) {
-        if (segments[1] !== 'complete-profile') {
-          router.replace('/(auth)/complete-profile');
-        }
-      } else if (inAuthGroup && !isResetPasswordFlow) {
-        router.replace('/(tabs)');
-      }
+    if (!session) {
+      if (!inAuthGroup) router.replace('/(auth)/login');
+      return;
     }
-  }, [session, profile, isLoading, segments]);
+
+    const isGoogleUser = session.user.app_metadata?.provider === 'google';
+    const isProfileComplete = profile && profile.phone;
+
+    if (isGoogleUser && !isProfileComplete) {
+      if (segments[1] !== 'complete-profile') {
+        router.replace('/(auth)/complete-profile');
+      }
+      return;
+    }
+
+    // The walkthrough owns the first launch of a usable account: after the
+    // profile gate, before the tabs. The reset-password flow is exempt, or a
+    // password reset would be interrupted half way through.
+    if (!hasSeenOnboarding && !isResetPasswordFlow) {
+      if (!inOnboarding) router.replace('/(onboarding)/walkthrough');
+      return;
+    }
+
+    if (inOnboarding || (inAuthGroup && !isResetPasswordFlow)) {
+      router.replace('/(tabs)');
+    }
+  }, [session, profile, isLoading, hasSeenOnboarding, onboardingReady, segments, router]);
+
+  return null;
+}
+
+// ─── Root navigator ───────────────────────────────────────────────────────────
+function RootNavigator() {
+  const { isLoading } = useAuth();
+  const { Colors } = useTheme();
+
+  // Stable identity matters as much as the values: react-navigation recomputes
+  // every screen's options whenever `screenOptions` changes, so an object
+  // literal here would hand the native screens a fresh `contentStyle` on each
+  // render. Same reasoning as `useStackHeaderOptions()` for the child stacks.
+  const screenOptions = useMemo(
+    () => ({
+      headerShown: false,
+      // An opaque transition, on purpose — see `useStackHeaderOptions()`.
+      animation: 'slide_from_right' as const,
+      // Paints the scene behind screens during push/pop, which otherwise
+      // falls back to react-navigation's light default.
+      contentStyle: { backgroundColor: Colors.background },
+    }),
+    [Colors]
+  );
 
   if (isLoading) {
     return <LoadingScreen message="Loading..." />;
@@ -66,9 +114,10 @@ function RootNavigator() {
 
   return (
     <>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }}>
+      <AuthRedirects />
+      <Stack screenOptions={screenOptions}>
         <Stack.Screen name="(auth)" />
+        <Stack.Screen name="(onboarding)" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="patient" />
         <Stack.Screen name="consultation" />
@@ -127,27 +176,52 @@ function useUpdateGate() {
   };
 }
 
-// ─── Root layout ──────────────────────────────────────────────────────────────
-export default function RootLayout() {
+// ─── Themed root ──────────────────────────────────────────────────────────────
+// Split out of RootLayout so it can read the theme that RootLayout provides.
+function ThemedRoot() {
+  const { Colors, isDark, isThemeReady } = useTheme();
   const [showSplash, setShowSplash] = useState(true);
   const updateGate = useUpdateGate();
 
-  // Hide the native splash immediately — our animated JS splash takes over.
+  // Hold the native splash until the stored preference has resolved, so the
+  // animated JS splash never paints in the wrong scheme.
   useEffect(() => {
-    SplashScreen.hideAsync();
-  }, []);
+    if (isThemeReady) SplashScreen.hideAsync();
+  }, [isThemeReady]);
+
+  // react-navigation keeps its own palette, used for the scene background and
+  // header defaults. Without this it stays on its light DefaultTheme.
+  const navigationTheme = useMemo(() => {
+    const base = isDark ? NavigationDarkTheme : NavigationDefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        primary: Colors.primary,
+        background: Colors.background,
+        card: Colors.surface,
+        text: Colors.text,
+        border: Colors.border,
+      },
+    };
+  }, [isDark, Colors]);
 
   return (
-    <SafeAreaProvider>
+    <NavigationThemeProvider value={navigationTheme}>
       <SafeAreaView
         style={{ flex: 1, backgroundColor: Colors.background }}
         edges={['bottom', 'left', 'right']}
       >
+        {/* Above the auth-loading branch, so the bar is correct in every state. */}
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+
         <AlertProvider>
           <ToastProvider>
             <AuthProvider>
               <NetworkProviderWithAuth>
-                <RootNavigator />
+                <OnboardingProvider>
+                  <RootNavigator />
+                </OnboardingProvider>
               </NetworkProviderWithAuth>
             </AuthProvider>
             <Toast />
@@ -169,6 +243,17 @@ export default function RootLayout() {
           <AnimatedSplash onFinished={() => setShowSplash(false)} />
         )}
       </SafeAreaView>
+    </NavigationThemeProvider>
+  );
+}
+
+// ─── Root layout ──────────────────────────────────────────────────────────────
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <ThemedRoot />
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

@@ -1,7 +1,7 @@
 import React from 'react';
-import { Modal, View, Text, StyleSheet, Linking, Platform } from 'react-native';
+import { Modal, View, Text, Linking, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { Button } from '@/components/ui/Button';
 
 const ANDROID_PACKAGE = 'com.drketuphysio.doctor';
@@ -24,6 +24,7 @@ export function UpdateRequiredModal({
   minVersion,
   onDismiss,
 }: UpdateRequiredModalProps) {
+  const { Colors, styles } = useStyles();
   const handleUpdate = () => {
     const url =
       Platform.OS === 'android'
@@ -38,6 +39,8 @@ export function UpdateRequiredModal({
     <Modal
       visible={visible}
       transparent
+      statusBarTranslucent
+      navigationBarTranslucent
       animationType="fade"
       onRequestClose={forceUpdate ? () => {} : onDismiss}
     >
@@ -81,7 +84,7 @@ export function UpdateRequiredModal({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   overlay: {
     flex: 1,
     backgroundColor: Colors.overlayLight,
@@ -165,4 +168,4 @@ const styles = StyleSheet.create({
     width: '100%',
     marginTop: Spacing.xs,
   },
-});
+}));

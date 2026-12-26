@@ -1,24 +1,60 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Alert, ActivityIndicator } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
-import { Input } from '@/components/ui/Input';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Keyboard, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+
+import { ActionMenu } from '@/components/ui/ActionMenu';
+import { AmountKeypad } from '@/components/ui/AmountKeypad';
 import { Button } from '@/components/ui/Button';
 import { ChipSelector } from '@/components/ui/ChipSelector';
 import { AppDateTimePicker } from '@/components/ui/DateTimePicker';
-import { SuccessModal } from '@/components/ui/SuccessModal';
+import { WizardFieldLabel } from '@/components/ui/FormWizard';
+import { Input } from '@/components/ui/Input';
 import { PatientSearchPicker } from '@/components/ui/PatientSearchPicker';
-import { PAYMENT_TYPES, PAYMENT_METHODS, PAYMENT_STATUSES } from '@/constants/options';
-import { getPatients } from '@/services/offline/patientService.offline';
-import { createPayment, updatePayment } from '@/services/offline/paymentService.offline';
-import type { Patient, PaymentType, PaymentMethod, PaymentStatus } from '@/types';
-import { supabase } from '@/lib/supabase';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { SuccessModal } from '@/components/ui/SuccessModal';
+import { PAYMENT_METHODS, PAYMENT_STATUSES, PAYMENT_TYPES } from '@/constants/options';
+import { BorderRadius, Spacing, Typography, makeStyles, makeThemed } from '@/constants/theme';
 import { useAlert } from '@/contexts/AlertContext';
+import { FALLBACK_QUICK_AMOUNTS, formatAmountDisplay, suggestQuickAmounts } from '@/lib/amountInput';
 import { toLocalDateString } from '@/lib/formatters';
+import { supabase } from '@/lib/supabase';
+import { getPatients } from '@/services/offline/patientService.offline';
+import { createPayment, getPayments, updatePayment } from '@/services/offline/paymentService.offline';
+import type { Patient, PaymentMethod, PaymentStatus, PaymentType } from '@/types';
 
+/** How far back to look for the fees this doctor actually charges. */
+const HISTORY_SAMPLE = 50;
+
+const useStatusTints = makeThemed(({ Colors }) => ({
+  STATUS_TINTS: {
+    paid: Colors.paid,
+    pending: Colors.pending,
+    partially_paid: Colors.info,
+  } as Record<string, string>,
+}));
+
+const STATUS_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+  paid: 'checkmark-circle',
+  pending: 'time',
+  partially_paid: 'pie-chart',
+};
+
+/**
+ * Record Payment, amount first.
+ *
+ * The amount is the screen, and it is typed on the app's own keypad
+ * (`AmountKeypad`) rather than the OS one — the system keyboard used to cover
+ * the patient, the method and the Record button while the field it served sat
+ * at the top. Everything below the amount is a pre-filled tap: the method,
+ * the date and the status read back the usual answer, and the two fields that
+ * are usually left alone — payment type and notes — wait behind More details.
+ */
 export default function AddPaymentScreen() {
+  const { Colors, styles } = useStyles();
+  const {
+    themed: { STATUS_TINTS },
+  } = useStatusTints();
   const router = useRouter();
   const { id, patientId: initialPatientId } = useLocalSearchParams<{ id?: string; patientId?: string }>();
   const { showAlert } = useAlert();
@@ -30,6 +66,12 @@ export default function AddPaymentScreen() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [showSuccessModal, setShowSuccessModal] = useState(false);
 
+  const [quickAmounts, setQuickAmounts] = useState<number[]>(FALLBACK_QUICK_AMOUNTS);
+  const [showMore, setShowMore] = useState(false);
+  const [statusMenuVisible, setStatusMenuVisible] = useState(false);
+  // The notes field needs the real keyboard; the keypad steps aside for it.
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+
   // Form state
   const [patientId, setPatientId] = useState<string>(initialPatientId ?? '');
   const [amount, setAmount] = useState<string>('');
@@ -39,20 +81,52 @@ export default function AddPaymentScreen() {
   const [paymentDate, setPaymentDate] = useState<string>(toLocalDateString(new Date()));
   const [notes, setNotes] = useState<string>('');
 
+  const caretOpacity = useRef(new Animated.Value(1)).current;
+
   useEffect(() => {
-    fetchPatients();
+    const blink = Animated.loop(
+      Animated.sequence([
+        Animated.timing(caretOpacity, { toValue: 0, duration: 120, delay: 480, useNativeDriver: true }),
+        Animated.timing(caretOpacity, { toValue: 1, duration: 120, delay: 380, useNativeDriver: true }),
+      ])
+    );
+    blink.start();
+    return () => blink.stop();
+  }, [caretOpacity]);
+
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => setIsKeyboardOpen(true));
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setIsKeyboardOpen(false));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
   }, []);
 
-  const fetchPatients = async () => {
-    setLoadingPatients(true);
-    const { data, error } = await getPatients();
-    if (error) {
-      showAlert('Error', 'Failed to load patients.');
-    } else {
-      setPatients(data);
-    }
-    setLoadingPatients(false);
-  };
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+
+      getPatients().then((result) => {
+        if (cancelled) return;
+        if (result.error) {
+          showAlert('Error', 'Failed to load patients.');
+        } else {
+          setPatients(result.data);
+        }
+        setLoadingPatients(false);
+      });
+
+      getPayments(0, HISTORY_SAMPLE).then((result) => {
+        if (cancelled || result.error) return;
+        setQuickAmounts(suggestQuickAmounts(result.data.map((payment) => payment.amount)));
+      });
+
+      return () => {
+        cancelled = true;
+      };
+    }, [showAlert])
+  );
 
   useEffect(() => {
     if (id) {
@@ -73,11 +147,16 @@ export default function AddPaymentScreen() {
     }
   }, [id]);
 
+  const handleAmountChange = (next: string) => {
+    setAmount(next);
+    if (errors.amount) setErrors((prev) => ({ ...prev, amount: '' }));
+  };
+
   const validate = () => {
     const newErrors: Record<string, string> = {};
     if (!patientId) newErrors.patientId = 'Please select a patient';
     if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
-      newErrors.amount = 'Please enter a valid amount';
+      newErrors.amount = 'Enter an amount';
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -127,29 +206,59 @@ export default function AddPaymentScreen() {
 
   if (isFetchingRecord) {
     return (
-      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+      <View style={[styles.container, styles.centered]}>
         <ActivityIndicator size="large" color={Colors.primary} />
       </View>
     );
   }
 
+  const statusLabel = PAYMENT_STATUSES.find((option) => option.value === status)?.label ?? status;
+  const statusTint = STATUS_TINTS[status] ?? Colors.textSecondary;
+  const typedAmount = formatAmountDisplay(amount);
+
   return (
     <>
       <Stack.Screen options={{ title: id ? 'Edit Payment' : 'Record Payment' }} />
-      <KeyboardAwareScrollView
-        style={styles.container}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        enableOnAndroid={true}
-        extraScrollHeight={50}
-      >
-        <View style={[styles.sectionCard, Shadows.sm]}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionIconBg}>
-              <Ionicons name="person" size={18} color={Colors.primary} />
+
+      <View style={styles.container}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.amountBlock}>
+            <Text style={styles.amountLabel}>AMOUNT RECEIVED</Text>
+            <View style={styles.amountRow}>
+              <Text style={styles.rupee}>₹</Text>
+              <Text style={[styles.amount, !typedAmount && styles.amountEmpty]} numberOfLines={1}>
+                {typedAmount || '0'}
+              </Text>
+              <Animated.View style={[styles.caret, { opacity: caretOpacity }]} />
             </View>
-            <Text style={styles.sectionTitle}>Patient</Text>
+            {errors.amount ? <Text style={styles.amountError}>{errors.amount}</Text> : null}
           </View>
+
+          <View style={styles.quickRow}>
+            {quickAmounts.map((quick) => {
+              const isActive = Number(amount) === quick;
+              return (
+                <TouchableOpacity
+                  key={quick}
+                  style={[styles.quickChip, isActive && styles.quickChipActive]}
+                  onPress={() => handleAmountChange(String(quick))}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isActive }}
+                >
+                  <Text style={[styles.quickChipText, isActive && styles.quickChipTextActive]}>
+                    ₹{formatAmountDisplay(String(quick))}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
           <PatientSearchPicker
             patients={patients}
             loading={loadingPatients}
@@ -158,65 +267,63 @@ export default function AddPaymentScreen() {
               setPatientId(patient.id);
               if (errors.patientId) setErrors((prev) => ({ ...prev, patientId: '' }));
             }}
-            onClear={() => setPatientId('')}
             error={errors.patientId}
+            placeholder="Select patient"
           />
-        </View>
 
-        <View style={[styles.sectionCard, Shadows.sm]}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionIconBg}>
-              <Ionicons name="cash" size={18} color={Colors.primary} />
-            </View>
-            <Text style={styles.sectionTitle}>Payment Details</Text>
+          <View style={styles.methodBlock}>
+            <SegmentedControl options={PAYMENT_METHODS} value={paymentMethod} onChange={setPaymentMethod} />
           </View>
 
-          <Input
-            label="Amount (₹)"
-            placeholder="e.g. 500"
-            value={amount}
-            onChangeText={(val) => {
-              setAmount(val);
-              if (errors.amount) setErrors((prev) => ({ ...prev, amount: '' }));
-            }}
-            keyboardType="numeric"
-            error={errors.amount}
-          />
+          <View style={styles.pillRow}>
+            <AppDateTimePicker value={paymentDate} onChange={setPaymentDate} mode="date" compact />
 
-          <AppDateTimePicker label="Date" value={paymentDate} onChange={setPaymentDate} mode="date" />
-
-          <Text style={styles.fieldLabel}>Payment Type</Text>
-          <ChipSelector options={PAYMENT_TYPES} value={paymentType} onChange={setPaymentType} />
-
-          <View style={styles.spacer} />
-
-          <Text style={styles.fieldLabel}>Payment Method</Text>
-          <ChipSelector options={PAYMENT_METHODS} value={paymentMethod} onChange={setPaymentMethod} />
-
-          <View style={styles.spacer} />
-
-          <Text style={styles.fieldLabel}>Status</Text>
-          <ChipSelector options={PAYMENT_STATUSES} value={status} onChange={setStatus} />
-        </View>
-
-        <View style={[styles.sectionCard, Shadows.sm]}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionIconBg}>
-              <Ionicons name="document-text" size={18} color={Colors.primary} />
-            </View>
-            <Text style={styles.sectionTitle}>Notes</Text>
+            <TouchableOpacity
+              style={styles.statusPill}
+              onPress={() => setStatusMenuVisible(true)}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`Payment status: ${statusLabel}`}
+            >
+              <View style={[styles.statusDot, { backgroundColor: statusTint }]} />
+              <Text style={styles.statusText} numberOfLines={1}>
+                {statusLabel}
+              </Text>
+              <Ionicons name="chevron-down" size={16} color={Colors.textTertiary} />
+            </TouchableOpacity>
           </View>
-          <Input
-            placeholder="Add any extra details..."
-            value={notes}
-            onChangeText={setNotes}
-            multiline
-            numberOfLines={3}
-            containerStyle={{ marginBottom: 0 }}
-          />
-        </View>
 
-        <View style={styles.submitContainer}>
+          <TouchableOpacity
+            style={styles.moreToggle}
+            onPress={() => setShowMore((open) => !open)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showMore }}
+          >
+            <Text style={styles.moreText}>{showMore ? 'Fewer details' : 'More details'}</Text>
+            <Ionicons name={showMore ? 'chevron-up' : 'chevron-down'} size={16} color={Colors.primary} />
+          </TouchableOpacity>
+
+          {showMore && (
+            <View>
+              <WizardFieldLabel>Payment type</WizardFieldLabel>
+              <ChipSelector options={PAYMENT_TYPES} value={paymentType} onChange={setPaymentType} />
+
+              <Input
+                label="Notes (optional)"
+                placeholder="Add any extra details..."
+                value={notes}
+                onChangeText={setNotes}
+                multiline
+                numberOfLines={3}
+                containerStyle={styles.notes}
+              />
+            </View>
+          )}
+        </ScrollView>
+
+        <View style={styles.footer}>
+          {!isKeyboardOpen && <AmountKeypad value={amount} onChange={handleAmountChange} />}
           <Button
             title={id ? 'Save Changes' : 'Record Payment'}
             onPress={handleSubmit}
@@ -224,51 +331,156 @@ export default function AddPaymentScreen() {
             icon={<Ionicons name={id ? 'save' : 'checkmark-circle'} size={20} color={Colors.textInverse} />}
           />
         </View>
-      </KeyboardAwareScrollView>
+      </View>
 
-      <SuccessModal 
-        visible={showSuccessModal} 
-        message={id ? "Payment updated successfully." : "Payment recorded successfully."} 
+      <ActionMenu
+        visible={statusMenuVisible}
+        onClose={() => setStatusMenuVisible(false)}
+        title="Payment status"
+        options={PAYMENT_STATUSES.map((option) => ({
+          label: option.label,
+          icon: STATUS_ICONS[option.value] ?? 'ellipse',
+          color: STATUS_TINTS[option.value],
+          onPress: () => {
+            setStatus(option.value);
+            setStatusMenuVisible(false);
+          },
+        }))}
+      />
+
+      <SuccessModal
+        visible={showSuccessModal}
+        message={id ? 'Payment updated successfully.' : 'Payment recorded successfully.'}
       />
     </>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
-  content: { padding: Spacing.base, paddingBottom: Spacing['4xl'] },
-  sectionCard: {
-    backgroundColor: Colors.surfaceElevated,
-    borderRadius: BorderRadius.xl,
-    padding: Spacing.lg,
-    marginBottom: Spacing.lg,
-    borderWidth: 0,
+  centered: { justifyContent: 'center', alignItems: 'center' },
+  scroll: { flex: 1 },
+  content: {
+    paddingHorizontal: Spacing.base,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.base,
   },
-  sectionHeader: {
+
+  amountBlock: { alignItems: 'center' },
+  amountLabel: {
+    fontSize: Typography.xs,
+    fontWeight: Typography.semibold,
+    letterSpacing: 0.6,
+    color: Colors.textTertiary,
+  },
+  amountRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    marginTop: Spacing.sm,
+  },
+  rupee: {
+    fontSize: Typography['2xl'],
+    fontWeight: Typography.semibold,
+    color: Colors.textTertiary,
+    marginRight: 2,
+  },
+  amount: {
+    fontSize: 48,
+    fontWeight: Typography.bold,
+    letterSpacing: -1.5,
+    color: Colors.text,
+  },
+  amountEmpty: { color: Colors.textTertiary },
+  caret: {
+    width: 2,
+    height: 38,
+    borderRadius: 1,
+    backgroundColor: Colors.primary,
+    marginLeft: 3,
+  },
+  amountError: {
+    fontSize: Typography.xs,
+    color: Colors.error,
+    marginTop: Spacing.sm,
+  },
+
+  quickRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    marginTop: Spacing.base,
     marginBottom: Spacing.lg,
   },
-  sectionIconBg: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+  quickChip: {
+    paddingHorizontal: Spacing.md + 2,
+    paddingVertical: Spacing.sm - 1,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+  },
+  quickChipActive: {
     backgroundColor: Colors.primaryFaded,
-    justifyContent: 'center',
+    borderColor: Colors.primary,
+  },
+  quickChipText: {
+    fontSize: Typography.xs,
+    fontWeight: Typography.medium,
+    color: Colors.textSecondary,
+  },
+  quickChipTextActive: {
+    color: Colors.primary,
+    fontWeight: Typography.semibold,
+  },
+
+  methodBlock: { marginTop: Spacing.md },
+  pillRow: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+    marginTop: Spacing.md,
+  },
+  statusPill: {
+    flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
-    marginRight: Spacing.sm,
+    gap: Spacing.sm,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: BorderRadius.lg,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.md,
   },
-  sectionTitle: {
-    fontSize: Typography.lg,
-    fontWeight: Typography.bold,
-    color: Colors.text,
-  },
-  fieldLabel: {
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  statusText: {
+    flex: 1,
     fontSize: Typography.sm,
-    fontWeight: Typography.bold,
+    fontWeight: Typography.semibold,
     color: Colors.text,
-    marginBottom: Spacing.sm,
   },
-  spacer: { height: Spacing.base },
-  submitContainer: { marginTop: Spacing.xs },
-});
+
+  moreToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xs,
+    paddingVertical: Spacing.base,
+  },
+  moreText: {
+    fontSize: Typography.sm,
+    fontWeight: Typography.semibold,
+    color: Colors.primary,
+  },
+  notes: { marginBottom: 0 },
+
+  footer: {
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.base,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.base,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderLight,
+    backgroundColor: Colors.background,
+  },
+}));

@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
   Image,
@@ -16,9 +15,10 @@ import { useAlert } from '@/contexts/AlertContext';
 import { uploadAvatar, updateProfile, removeAvatar } from '@/services/profileService';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 
 export default function PersonalInfoScreen() {
+  const { Colors, Shadows, styles } = useStyles();
   const { user, profile, refreshProfile } = useAuth();
   const { showAlert } = useAlert();
   const router = useRouter();
@@ -211,7 +211,7 @@ export default function PersonalInfoScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 2,
     right: 2,
-    backgroundColor: Colors.primary,
+    backgroundColor: Colors.primaryFill,
     width: 34,
     height: 34,
     borderRadius: 17,
@@ -274,4 +274,4 @@ const styles = StyleSheet.create({
     padding: Spacing.base,
     paddingTop: Spacing.lg,
   },
-});
+}));

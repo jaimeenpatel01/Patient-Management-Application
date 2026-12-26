@@ -1,10 +1,11 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Image } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/hooks/useAuth';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
+import { useTabBarMetrics } from '@/hooks/useTabBarMetrics';
 import { getDashboardStats, DashboardStats } from '@/services/offline/dashboardService.offline';
 import { getDoctorDisplayName } from '@/lib/formatters';
 
@@ -17,6 +18,7 @@ interface QuickActionProps {
 }
 
 const QuickAction = React.memo(function QuickAction({ icon, label, color, backgroundColor, onPress }: QuickActionProps) {
+  const { Shadows, styles } = useStyles();
   return (
     <TouchableOpacity style={[styles.quickAction, Shadows.sm]} activeOpacity={0.7} onPress={onPress}>
       <View style={[styles.quickActionIcon, { backgroundColor }]}>
@@ -36,6 +38,7 @@ interface StatCardProps {
 }
 
 const StatCard = React.memo(function StatCard({ title, value, icon, color, backgroundColor }: StatCardProps) {
+  const { Shadows, styles } = useStyles();
   return (
     <View style={[styles.statCard, Shadows.md]}>
       <View style={[styles.statIcon, { backgroundColor }]}>
@@ -48,6 +51,8 @@ const StatCard = React.memo(function StatCard({ title, value, icon, color, backg
 });
 
 export default function DashboardScreen() {
+  const { Colors, Shadows, styles } = useStyles();
+  const { overlayHeight } = useTabBarMetrics();
   const { t } = useTranslation();
   const { user, profile } = useAuth();
   const router = useRouter();
@@ -92,9 +97,9 @@ export default function DashboardScreen() {
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: overlayHeight }]}
       showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} tintColor={Colors.primary} />}
+      refreshControl={<RefreshControl progressBackgroundColor={Colors.surface} refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} tintColor={Colors.primary} />}
     >
       {/* Welcome */}
       <View style={styles.welcomeSection}>
@@ -167,18 +172,15 @@ export default function DashboardScreen() {
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>{t('dashboard.paymentSummary')}</Text>
         </View>
-        <View style={[styles.monthlyCard, Shadows.md]}>
-          <View style={styles.monthlyAccent} />
-          <View style={styles.monthlyContent}>
-            <View style={styles.monthlyRow}>
-              <Text style={styles.monthlyLabel}>{t('dashboard.totalEarnings')}</Text>
-              <Text style={[styles.monthlyValue, { color: Colors.success }]}>₹{stats?.['monthly'].payment.revenue ?? 0}</Text>
-            </View>
-            <View style={styles.divider} />
-            <View style={styles.monthlyRow}>
-              <Text style={styles.monthlyLabel}>{t('dashboard.totalDue')}</Text>
-              <Text style={[styles.monthlyValue, { color: Colors.warning }]}>₹{stats?.['monthly'].payment.outstanding ?? 0}</Text>
-            </View>
+        <View style={[Shadows.md, styles.monthlyCard]}>
+          <View style={styles.monthlyRow}>
+            <Text style={styles.monthlyLabel}>{t('dashboard.totalEarnings')}</Text>
+            <Text style={[styles.monthlyValue, { color: Colors.success }]}>₹{stats?.['monthly'].payment.revenue ?? 0}</Text>
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.monthlyRow}>
+            <Text style={styles.monthlyLabel}>{t('dashboard.totalDue')}</Text>
+            <Text style={[styles.monthlyValue, { color: Colors.warning }]}>₹{stats?.['monthly'].payment.outstanding ?? 0}</Text>
           </View>
         </View>
       </View>
@@ -186,7 +188,7 @@ export default function DashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -225,9 +227,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
+    ...Shadows.sm,
+    // After the spread — `Shadows` declares the border props in both themes.
     borderWidth: 2,
     borderColor: Colors.surface,
-    ...Shadows.sm,
   },
   avatarImage: {
     width: 52,
@@ -309,16 +312,9 @@ const styles = StyleSheet.create({
   monthlyCard: {
     backgroundColor: Colors.surfaceElevated,
     borderRadius: BorderRadius.xl,
-    flexDirection: 'row',
     overflow: 'hidden',
-    borderWidth: 0,
-  },
-  monthlyAccent: {
-    width: 6,
-    backgroundColor: Colors.primary,
-  },
-  monthlyContent: {
-    flex: 1,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
     padding: Spacing.lg,
   },
   monthlyRow: {
@@ -341,4 +337,4 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: Colors.borderLight,
   },
-});
+}));

@@ -1,17 +1,18 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, ScrollView, StyleSheet, ActivityIndicator, Alert, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, Alert, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams, Stack , useFocusEffect } from 'expo-router';
 import { getPatientById } from '@/services/offline/patientService.offline';
 import { getAttendances } from '@/services/offline/attendanceService.offline';
 import { getPaymentsByPatientId } from '@/services/offline/paymentService.offline';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import type { Patient, Attendance, Payment } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
 import { useAlert } from '@/contexts/AlertContext';
+import { patientSummaryFileName } from '@/lib/exportFileName';
+import { sharePdf } from '@/lib/pdfExport';
 
 export default function PatientSummaryScreen() {
+  const { Colors, styles } = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { showAlert } = useAlert();
   const [patient, setPatient] = useState<Patient | null>(null);
@@ -119,12 +120,11 @@ export default function PatientSummaryScreen() {
         </html>
       `;
 
-      const { uri } = await Print.printToFileAsync({ html });
-      await Sharing.shareAsync(uri, {
-        UTI: '.pdf',
-        mimeType: 'application/pdf',
-        dialogTitle: `${patient.full_name} Summary`,
-      });
+      await sharePdf(
+        html,
+        patientSummaryFileName(patient.full_name),
+        `${patient.full_name} Summary`
+      );
     } catch (error: any) {
       showAlert('Error', error.message);
     }
@@ -137,7 +137,7 @@ export default function PatientSummaryScreen() {
           title: 'Patient Summary',
           headerRight: () => (
             <TouchableOpacity onPress={handleExport} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Ionicons name="share-outline" size={24} color={Colors.primary} />
+              <Ionicons name="share-outline" size={24} color={Colors.textInverse} />
             </TouchableOpacity>
           )
         }} 
@@ -248,9 +248,9 @@ export default function PatientSummaryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
-  centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.background },
   content: { padding: Spacing.base, paddingBottom: Spacing['4xl'] },
   section: { marginBottom: Spacing.xl },
   sectionTitle: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.text, marginBottom: Spacing.sm },
@@ -270,4 +270,4 @@ const styles = StyleSheet.create({
   tableHeader: { borderBottomWidth: 1, borderBottomColor: Colors.border, marginBottom: Spacing.xs, paddingBottom: Spacing.sm },
   tableHeaderText: { fontWeight: Typography.bold, color: Colors.textSecondary },
   tableCell: { fontSize: Typography.sm, color: Colors.text },
-});
+}));

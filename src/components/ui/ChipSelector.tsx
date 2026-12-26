@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 
 interface ChipSelectorProps<T extends string> {
   options: { label: string; value: T }[];
@@ -17,6 +17,7 @@ function ChipSelectorInner<T extends string>({
   onChange,
   allowDeselect = false,
 }: ChipSelectorProps<T>) {
+  const { Colors, styles } = useStyles();
   return (
     <View style={styles.row}>
       {options.map((opt) => {
@@ -49,7 +50,7 @@ function ChipSelectorInner<T extends string>({
 
 export const ChipSelector = React.memo(ChipSelectorInner) as typeof ChipSelectorInner;
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -87,4 +88,4 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     fontWeight: Typography.semibold,
   },
-});
+}));

@@ -1,10 +1,8 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator, RefreshControl, TouchableOpacity } from 'react-native';
+import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams, Stack, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { getPaymentsByPatientId } from '@/services/offline/paymentService.offline';
@@ -12,9 +10,12 @@ import { getPatientById } from '@/services/offline/patientService.offline';
 import { useAuth } from '@/hooks/useAuth';
 import { useAlert } from '@/contexts/AlertContext';
 import { generateInvoiceHtml, getInvoiceNumber } from '@/lib/invoiceTemplate';
+import { invoiceFileName } from '@/lib/exportFileName';
+import { sharePdf } from '@/lib/pdfExport';
 import type { Payment, Patient } from '@/types';
 
 export default function PatientPaymentsScreen() {
+  const { Colors, styles } = useStyles();
   const { id: patientId } = useLocalSearchParams<{ id: string }>();
   const { profile } = useAuth();
   const { showAlert } = useAlert();
@@ -39,21 +40,22 @@ export default function PatientPaymentsScreen() {
       return;
     }
     try {
+      const patientName = patient?.full_name || 'Unknown Patient';
+      const invoiceNumber = getInvoiceNumber(payment);
       const html = generateInvoiceHtml(
         payment,
         {
-          full_name: patient?.full_name || 'Unknown Patient',
+          full_name: patientName,
           phone: patient?.phone || undefined,
           address: patient?.address || undefined,
         },
         profile
       );
-      const { uri } = await Print.printToFileAsync({ html });
-      await Sharing.shareAsync(uri, {
-        UTI: '.pdf',
-        mimeType: 'application/pdf',
-        dialogTitle: `${getInvoiceNumber(payment)} Invoice`,
-      });
+      await sharePdf(
+        html,
+        invoiceFileName(invoiceNumber, patientName, payment.payment_date),
+        `${invoiceNumber} Invoice`
+      );
     } catch (error: any) {
       showAlert('Error', error.message || 'Failed to generate invoice.');
     }
@@ -106,7 +108,7 @@ export default function PatientPaymentsScreen() {
         </TouchableOpacity>
       </View>
     );
-  }, [patient, profile]);
+  }, [patient, profile, styles, Colors]);
 
   if (isLoading) {
     return (
@@ -132,7 +134,7 @@ export default function PatientPaymentsScreen() {
             keyExtractor={(item) => item.id}
             renderItem={renderPayment}
             contentContainerStyle={styles.listContent}
-            refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} />}
+            refreshControl={<RefreshControl progressBackgroundColor={Colors.surface} refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} />}
           />
         )}
       </View>
@@ -140,13 +142,13 @@ export default function PatientPaymentsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.background },
   listContent: { padding: Spacing.base, paddingBottom: Spacing['6xl'] },
   paymentCard: {
     backgroundColor: Colors.surface, borderRadius: BorderRadius.md, padding: Spacing.base,
-    borderWidth: 1, borderColor: Colors.border, marginBottom: Spacing.md, ...Shadows.sm
+    marginBottom: Spacing.md, ...Shadows.sm, borderWidth: 1, borderColor: Colors.border
   },
   paymentHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   patientInfo: { flex: 1, marginRight: Spacing.md },
@@ -164,4 +166,4 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm, paddingTop: Spacing.sm, borderTopWidth: 1, borderTopColor: Colors.border,
   },
   invoiceButtonText: { fontSize: Typography.xs, fontWeight: Typography.semibold, color: Colors.primary },
-});
+}));

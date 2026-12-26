@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   TouchableOpacity,
   Linking,
 } from 'react-native';
@@ -13,9 +12,10 @@ import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/contexts/ToastContext';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 
 export default function RegisterScreen() {
+  const { Colors, styles } = useStyles();
   const { signUp, signInWithGoogle } = useAuth();
   const { showToast } = useToast();
 
@@ -209,7 +209,7 @@ export default function RegisterScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -337,4 +337,4 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     fontWeight: Typography.bold,
   },
-});
+}));

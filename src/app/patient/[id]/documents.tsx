@@ -1,11 +1,11 @@
 import React, { useState, useCallback } from 'react';
 import {
-  View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, RefreshControl, Alert, Linking,
+  View, Text, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, Alert, Linking,
 } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { getPatientDocuments, getDocumentUrl, deleteDocument } from '@/services/documentService';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import type { Document } from '@/types';
@@ -31,6 +31,7 @@ function formatBytes(bytes: number | null): string {
 }
 
 export default function PatientDocumentsScreen() {
+  const { Colors, styles } = useStyles();
   const { id: patientId } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { showAlert } = useAlert();
@@ -133,7 +134,7 @@ export default function PatientDocumentsScreen() {
             keyExtractor={(item) => item.id}
             renderItem={renderCard}
             contentContainerStyle={styles.listContent}
-            refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} />}
+            refreshControl={<RefreshControl progressBackgroundColor={Colors.surface} refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} />}
           />
         )}
         
@@ -162,9 +163,9 @@ export default function PatientDocumentsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.background },
   listContent: { padding: Spacing.base, paddingBottom: Spacing['6xl'] },
   card: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.surface,
@@ -184,6 +185,6 @@ const styles = StyleSheet.create({
   deleteButton: { padding: Spacing.base, justifyContent: 'center', alignItems: 'center' },
   fab: {
     position: 'absolute', right: Spacing.lg, bottom: Spacing.lg, width: 56, height: 56, borderRadius: 28,
-    backgroundColor: Colors.primary, justifyContent: 'center', alignItems: 'center', ...Shadows.lg,
+    backgroundColor: Colors.primaryFill, justifyContent: 'center', alignItems: 'center', ...Shadows.lg,
   },
-});
+}));

@@ -70,7 +70,7 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon key from supabase status>
 ```bash
 npm run admin:dev    # local DB  → http://127.0.0.1:4500 (env: admin/.env.admin)
 npm run admin:prod   # production → http://127.0.0.1:4501 (env: admin/.env.admin.prod), red "Production" label
-# Users, stats, app update prompt
+# Users, stats, app update prompt, appointment retention
 ```
 
 Lives in `admin/` (plain Node + vanilla JS, no build, excluded from ESLint). Never deploy it or import it into the app. See `admin/README.md`.
@@ -84,6 +84,7 @@ Setup:
 2. Apply the admin migrations to the target database. They are service-role-only `admin_*` functions:
    - `016_admin_portal.sql`: users list, user counts, usage totals. Depends only on 001–011.
    - `017_admin_app_settings.sql`: `admin_update_app_settings`, used by the App update tab. Requires `014_app_settings.sql` and `015_app_settings_force_update.sql`.
+   - `018_appointment_retention.sql`: `admin_old_appointment_stats` and `admin_purge_old_appointments`, used by the Maintenance tab. Depends only on `012_appointments.sql`.
    - On prod, paste the files into Studio's SQL editor; don't run `db push`, because prod has no recorded migration history.
    - Locally, `psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f <file>` applies a file without wiping data. `db reset` wipes it.
 3. Run `npm run admin:dev` or `npm run admin:prod`.
@@ -114,6 +115,10 @@ src/app/
 
 The root layout redirects users with no session to `/login`, and signed-in users away from auth screens (except reset/forgot-password). A Google user whose profile has no `phone` is redirected to `/complete-profile`.
 
+**Every stack sets `animation: 'slide_from_right'`** (root stack inline, the six child stacks via `useStackHeaderOptions()`, `(auth)` in its own layout). Don't drop back to the default: react-native-screens' `DEFAULT` animation on Android below API 33 is a cross-dissolve — the leaving screen only fades to **0.4** and scales to 1.15 while the arriving one fades up from 0, so both are composited for 200 ms. Invisible on the light palette, plainly legible ghosting on the dark one. The slide animations are pure translates with no alpha; on iOS `slide_from_right` maps to the native UIKit push.
+
+That redirect lives in its own `AuthRedirects` component, rendered *beside* the root `<Stack>` rather than around it. `useSegments()` subscribes to the router store and its array walks the whole nested state, so any navigation anywhere re-renders whoever calls it — and a navigator that re-renders makes react-navigation rebuild every descriptor and re-push `contentStyle` onto native screens that are still animating, which reads as flicker. **Never call `useSegments()`/`usePathname()` in a component that renders a navigator**, and keep every `screenOptions` object memoised (the root stack does it inline; the six child stacks get it from `useStackHeaderOptions()`).
+
 ### Data / service layer and offline sync
 
 **Screens import from `@/services/offline/*.offline`, not from the plain services.** The offline modules have the same signatures as `src/services/*Service.ts`:
@@ -132,8 +137,10 @@ Plain services (`src/services/`) are the only code besides `syncEngine` that sho
 - `appointmentService.ts`: series + occurrences.
   - `createAppointmentSeries` generates occurrences with `src/lib/recurrence.ts`.
   - Ongoing series use a 90-day window that `topUpSeriesIfNeeded` extends, called when the Appointments tab gains focus.
+  - `getAppointments` takes `fromDate`/`toDate` (inclusive) and `direction`. `direction` orders **days** only — times always read ascending within a day, so a past day still lists morning-to-evening while the days run newest-first.
   - Statuses are scheduled, completed, cancelled and no_show.
   - `cancelAppointmentSeries` deletes the series' scheduled and cancelled occurrences.
+  - `appointment/add` reads the form back in plain English through `buildAppointmentPlan` (`src/lib/appointmentPlan.ts`), which runs the same `computeOccurrenceDates` the save does — so the card's count and end date are the ones the series will really get, and new recurrence options must be taught to both.
 - `attendanceService.ts`: CRUD on `attendances` (visits that happened; no status). Paginated.
 - `paymentService.ts`: paginated list with status and date filters, revenue stats.
 - `medicalService.ts`: consultations, diagnoses, treatments.
@@ -148,6 +155,16 @@ Functions return `{ data, error }` with `error` as a readable string (`null` on 
 - `getDocumentUrl` returns `{ url, error }`.
 
 `src/services/offline/index.ts` doesn't re-export the appointments module (import it directly), and `wrappers.ts` is unused.
+
+### Appointment history and retention
+
+The Appointments tab is two segments, not one endless list, because an unbounded ascending query opened on the oldest appointments on record rather than on today.
+
+- `src/lib/appointmentWindow.ts` owns the date maths and is unit-tested. `segmentDateRange('upcoming')` is today-forward ascending; `'past'` runs from the retention horizon to yesterday, descending. Upcoming owns all of today, so the two never overlap.
+- **`HISTORY_MONTHS = 2` is the retention window.** It is mirrored in `admin/server.mjs` and `admin/app.js`; keep all three in step, because purging more than the app shows would delete appointments a doctor can still see.
+- The headerRight date picker still pins a single day, which overrides the segment; the segmented control swaps for the clear-filter chip while it's active.
+- Offline, `cacheWindowStart` matches the horizon so the Past segment reads the same offline as online, and `syncEngine`'s warm-up fetches that window (it used to fetch the 100 *oldest* appointments, so today was never cached). The offline write-through **merges** into the cached collection rather than replacing it — each segment fetches its own slice, so a replace would let the last one loaded wipe the other out.
+- Appointments older than the horizon are deleted permanently from the admin portal's **Maintenance** tab (migration 018). `attendances` is never touched, so visit history, payments and revenue reporting are unaffected; what is lost for good is past appointments still at `scheduled`, which were never logged as attendances. The purge also removes `appointment_series` rows left with no occurrences, and the SQL rejects a retention outside 1–60 months so a stray 0 can't empty the table.
 
 ### Forced update prompt
 
@@ -169,6 +186,7 @@ React Contexts only (no Redux/Zustand), in `src/contexts/`:
 - **NetworkContext:** NetInfo listener, triggers sync, exposes `isOnline` / `pendingSyncCount` / `isSyncing` via `useNetwork()`. No screen shows sync state yet.
 - **AlertContext:** `useAlert().showAlert()` for confirmations; rendered by `CustomAlert`. Use it instead of `Alert.alert`.
 - **ToastContext:** `useToast()` for transient success/error/warning messages.
+- **ThemeContext:** `useTheme()` for `Colors`/`Shadows`/`mode`/`setMode`. Outermost provider (inside `SafeAreaProvider`) so `CustomAlert` and `Toast` are themed. See Dark mode below.
 
 ### Auth details
 
@@ -185,14 +203,51 @@ React Contexts only (no Redux/Zustand), in `src/contexts/`:
 
 ### UI / design system
 
-No external UI library. All design tokens (colors, typography, spacing, shadows, border radii, `STACK_HEADER_OPTIONS`) are in `src/constants/theme.ts`. Never hardcode colors or sizes. Primary color: `#0D9488` (healthcare teal). Form option lists (gender, visit type, statuses, document categories, etc.) are in `src/constants/options.ts`.
+No external UI library. Theme-invariant tokens (typography, spacing, border radii) are in `src/constants/theme.ts`. Never hardcode colors or sizes. Primary color: `#0D9488` (healthcare teal). Form option lists (gender, visit type, statuses, document categories, etc.) are in `src/constants/options.ts`.
+
+**Colors and shadows are theme-dependent and only come from a hook.** There is no static `Colors` export — see Dark mode below.
 
 Shared components in `src/components/ui/`:
 - **Actions and dialogs:** `ActionMenu`, `Button`, `CancelSeriesDialog`, `CustomAlert`, `SuccessModal` (uses `SuccessCheckmark`), `Toast`.
-- **Inputs:** `ChipSelector`, `DateTimePicker`, `Input`, `PatientSearchPicker` (uses `SearchFilter`), `StatusToggle`.
-- **Display:** `EmptyState`, `LoadingScreen`, `ProfileMenu` (exports `ProfileMenuButton`), `StatusBadge`.
+- **Inputs:** `ChipSelector`, `DateTimePicker`, `Input`, `PatientSearchPicker` (uses `SearchFilter`), `SegmentedControl`, `StatusToggle`, `Stepper`.
+- **Display:** `EmptyState`, `LoadingScreen`, `ProfileMenu` (exports `ProfileMenuButton`), `ScreenHeader`, `StatusBadge`.
+
+`ScreenHeader` is every screen's header: a teal gradient hero (`primaryFill` → `primaryDeep`) with rounded bottom corners, set as React Navigation's `header` option rather than styling the default bar — in `useStackHeaderOptions()` for the six stacks, and inline in `(tabs)/_layout.tsx`. Consequences:
+- The hero is a dark surface in **both** themes, so anything on it (titles, back arrow, every screen's `headerRight`) uses `textInverse`, never `text` or `primary`.
+- `headerLeft`, `headerTitle` elements and `headerTintColor` in screen options are ignored; a screen that needs a back arrow passes `onBack`, and the `profile` tab does exactly that.
+- It renders `<StatusBar style="light" />`, which `(auth)/_layout.tsx` resets for the header-less auth screens.
+- `HERO_HEADER_CONTENT_HEIGHT` is the height below the status bar; `ProfileMenu` anchors its pop-out on it.
 
 Outside `ui/` are `src/components/UpdateRequiredModal.tsx` and `src/components/SplashScreen.tsx` (an animated JS splash).
+
+### Dark mode
+
+Light/Dark/System, chosen on `profile/appearance.tsx` and persisted in AsyncStorage (`app_theme`). Pure logic lives in `src/lib/themePreference.ts` (unit-tested); the palettes are in `src/constants/colors.ts`; the provider is `src/contexts/ThemeContext.tsx`.
+
+Styles are built per theme and cached, so a file's style body is written exactly as it was when `Colors` was a module import:
+
+```tsx
+export default function Screen() {
+  const { Colors, Shadows, styles } = useStyles();   // one hook — styles AND colors
+  return <Ionicons color={Colors.primary} />;
+}
+
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
+  container: { backgroundColor: Colors.background },
+}));
+```
+
+- `makeStyles(fn)` wraps `StyleSheet.create`; `makeThemed(fn)` is for theme-derived objects `StyleSheet.create` can't hold (nested `Record` maps — see `Button`, `StatusBadge`, `Toast`).
+- Both cache in a module-level `Map` keyed on the **colour scheme**, not on what `useTheme()` returns — the context value is a fresh object whenever `mode`/`isThemeReady` change, so keying on it re-ran every factory and handed back a new `styles` identity. Keyed on the scheme a factory runs at most twice per process, and returned `styles`/`Colors`/`Shadows` are stable, so they're safe (and required) in hook dep arrays.
+- Call the hook as the **first statement** of the component, above any early return.
+- `useStackHeaderOptions()` replaces the old `STACK_HEADER_OPTIONS` constant in the six stack `_layout.tsx` files. It lives in `src/components/ui/ScreenHeader.tsx`, not in `theme.ts`, because it returns a component.
+- Adding a color means adding the key to **both** palettes — `ColorPalette` makes a missed key a compile error.
+- Two token rules: `textInverse` and the `*OnDark` tokens are identical in both palettes (they mean "content on a teal/dark fill", not "inverted"). `primaryDark` and `warningDeep` mean *emphasis*, so they are **lighter** than their base in the dark palette.
+- Dark `Shadows.*` carry a hairline border, because shadows don't read on dark. That reaches every call site via the existing `...Shadows.x` spreads. The light set therefore declares `borderWidth: 0` / `borderColor: 'transparent'`: **a theme switch may only change a style property's value, never add or remove the property.** Dropping `borderWidth` made Android's `overflow: 'hidden'` clip path NaN (the prop group is `defaultFloat = Float.NaN`, so a removed prop writes NaN, not 0, into the view's border insets), which clipped away every child of a rounded card until the app was reloaded — dark→light only, since only that direction drops the key.
+- Because `Shadows` now sets the border props in both themes, a view that wants a border of its own must declare it **after** the `...Shadows.x` spread, or pass it as the later element of a style array (`[Shadows.md, styles.card]`). Otherwise the shadow set wins.
+- `Appearance.setColorScheme()` is used so native surfaces (iOS keyboard, native pickers) follow the app. It must be cleared with `null` **before** reading `getColorScheme()` back, or 'system' sticks on the last forced value.
+- **PDF/HTML output stays light in both themes** — `src/lib/invoiceTemplate.ts`, `patient/summary/[id].tsx` and `profile/data-export.tsx` keep hardcoded hex on purpose. `invoiceTemplate.ts`'s `getStatusColor` looks like `StatusBadge`'s status map; don't convert it.
+- The system bars are outside every React view. Under Android's edge-to-edge (the SDK 54 default) the gesture/button bar is transparent, so what shows through it is the **window** background, which `app.json` can only set to one static colour. `ThemeProvider` therefore pushes the themed colour down with `expo-system-ui` and flips the button icons with `expo-navigation-bar` on every theme change. Both are native modules, so this needs a dev-client rebuild, and a cold start still shows `app.json`'s light value until JS boots.
 
 ### Database
 
@@ -221,7 +276,7 @@ Schema changes:
 - Prod has no recorded migration history, so apply SQL there through Studio, not `db push`.
 
 Known schema issues (don't copy these patterns):
-- `016_*` and `017_*` each have two files sharing a version number. Use the next unused number for new migrations.
+- `016_*` and `017_*` each have two files sharing a version number. The next unused number is `019`.
 - `delete_user()` from 009 is a `SECURITY DEFINER` RPC without `REVOKE`. The app doesn't use it.
 - No migration defines storage policies for `medical_documents`.
 - The DB allows gender values 'other' and 'prefer_not_to_say', but the TS `Gender` type is only 'male' | 'female'.
@@ -243,3 +298,4 @@ Known schema issues (don't copy these patterns):
   - The only remaining uses (`src/lib/recurrence.ts`, `topUpSeriesIfNeeded` in `appointmentService.ts`) are correct because they work in UTC throughout.
 - Paginated lists: `SectionList`/`FlatList` fire `onEndReached` right after mounting when the list is empty. Guard load-more so it can't run while the first page is still loading (see the `isFetchingRef` single-flight lock in `(tabs)/payments.tsx`). Otherwise an empty page 2 can overwrite page 1.
 - PDFs are generated from HTML strings with `expo-print` and shared with `expo-sharing`. See `src/lib/invoiceTemplate.ts` (GST invoice) and `patient/summary/[id].tsx`. Escape user-entered text in templates (`htmlEscape` in `profile/data-export.tsx`). The invoice and summary templates don't escape yet.
+- Share a generated PDF through `sharePdf()` in `src/lib/pdfExport.ts`, never `Print.printToFileAsync` + `Sharing.shareAsync` directly. `printToFileAsync` writes to a random cache name, which is the name the share target offers and the doctor keeps, so `sharePdf` renames the file first. The names come from `src/lib/exportFileName.ts` (unit-tested): they are ASCII-only because the path is concatenated into a `file://` URI, and they end in a `YYYY-MM-DD` date so a folder listing sorts chronologically. A new generated file (CSV, `.ics`) gets its name there too.

@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, ActivityIndicator } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useRouter, Stack, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { createAttendance, updateAttendance, getAttendanceById } from '@/services/offline/attendanceService.offline';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Spacing, makeStyles } from '@/constants/theme';
 import { Input } from '@/components/ui/Input';
 import { PatientSearchPicker } from '@/components/ui/PatientSearchPicker';
 import { AppDateTimePicker } from '@/components/ui/DateTimePicker';
-import { Button } from '@/components/ui/Button';
+import { WizardFieldLabel, WizardFooter, WizardHeading } from '@/components/ui/FormWizard';
 import { SuccessModal } from '@/components/ui/SuccessModal';
 import type { Patient } from '@/types';
 import { getPatients } from '@/services/offline/patientService.offline';
@@ -16,6 +16,7 @@ import { useAlert } from '@/contexts/AlertContext';
 import { toLocalDateString } from '@/lib/formatters';
 
 export default function MarkAttendanceScreen() {
+  const { Colors, styles } = useStyles();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { showAlert } = useAlert();
@@ -113,7 +114,7 @@ export default function MarkAttendanceScreen() {
 
   if (isFetchingRecord) {
     return (
-      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+      <View style={[styles.container, styles.centered]}>
         <ActivityIndicator size="large" color={Colors.primary} />
       </View>
     );
@@ -122,112 +123,90 @@ export default function MarkAttendanceScreen() {
   return (
     <>
       <Stack.Screen options={{ title: id ? 'Edit Attendance' : 'Mark Attendance' }} />
-      <KeyboardAwareScrollView
-        style={styles.container}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        enableOnAndroid={true}
-        extraScrollHeight={50}
-      >
-        <View style={[styles.sectionCard, Shadows.sm]}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionIconBg}>
-              <Ionicons name="person" size={18} color={Colors.primary} />
-            </View>
-            <Text style={styles.sectionTitle}>Patient</Text>
-          </View>
+      <View style={styles.container}>
+        <KeyboardAwareScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          enableOnAndroid={true}
+          extraScrollHeight={50}
+        >
+          <WizardHeading
+            title={id ? 'Update this visit' : 'Who did you see?'}
+            subtitle={
+              id ? 'Change the patient, time or notes.' : "Today's date and time are filled in already."
+            }
+          />
+
+          <WizardFieldLabel>Patient</WizardFieldLabel>
           <PatientSearchPicker
             patients={patients}
             loading={isLoadingPatients}
             value={selectedPatientId}
             onSelect={(patient) => setSelectedPatientId(patient.id)}
-            onClear={() => setSelectedPatientId(null)}
             error={errors.patient}
             placeholder="Select patient"
           />
-        </View>
 
-        <View style={[styles.sectionCard, Shadows.sm]}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionIconBg}>
-              <Ionicons name="time" size={18} color={Colors.primary} />
+          <View style={styles.row}>
+            <View style={styles.rowItem}>
+              <AppDateTimePicker
+                label="Date"
+                value={attendanceDate}
+                onChange={setAttendanceDate}
+                mode="date"
+                error={errors.date}
+              />
             </View>
-            <Text style={styles.sectionTitle}>Time & Details</Text>
+            <View style={styles.rowItem}>
+              <AppDateTimePicker
+                label="Time"
+                value={attendanceTime}
+                onChange={setAttendanceTime}
+                mode="time"
+                error={errors.time}
+              />
+            </View>
           </View>
-          <AppDateTimePicker
-            label="Date *"
-            value={attendanceDate}
-            onChange={setAttendanceDate}
-            mode="date"
-            error={errors.date}
-          />
-          <AppDateTimePicker
-            label="Time *"
-            value={attendanceTime}
-            onChange={setAttendanceTime}
-            mode="time"
-            error={errors.time}
-          />
-          <View style={{ marginTop: Spacing.sm }}>
-            <Input
-              label="Notes"
-              placeholder="Optional notes..."
-              leftIcon="document-text-outline"
-              value={notes}
-              onChangeText={setNotes}
-              multiline
-              numberOfLines={3}
-              containerStyle={{ marginBottom: 0 }}
-            />
-          </View>
-        </View>
 
-        <View style={styles.submitContainer}>
-          <Button
-            title={id ? 'Save Changes' : 'Mark Attendance'}
-            onPress={handleSubmit}
-            loading={isSubmitting}
-            icon={<Ionicons name={id ? 'save' : 'checkmark-circle'} size={20} color={Colors.textInverse} />}
+          <Input
+            label="Notes (optional)"
+            placeholder="Optional notes..."
+            value={notes}
+            onChangeText={setNotes}
+            multiline
+            numberOfLines={3}
           />
-        </View>
-      </KeyboardAwareScrollView>
+        </KeyboardAwareScrollView>
+
+        <WizardFooter
+          onNext={handleSubmit}
+          nextLabel={id ? 'Save Changes' : 'Mark Attendance'}
+          loading={isSubmitting}
+          nextIcon={
+            <Ionicons name={id ? 'save' : 'checkmark-circle'} size={20} color={Colors.textInverse} />
+          }
+        />
+      </View>
 
       <SuccessModal
         visible={showSuccessModal}
-        message={id ? "Attendance updated successfully." : "Attendance marked successfully."}
+        message={id ? 'Attendance updated successfully.' : 'Attendance marked successfully.'}
       />
     </>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
-  content: { padding: Spacing.base, paddingBottom: Spacing['4xl'] },
-  sectionCard: {
-    backgroundColor: Colors.surfaceElevated,
-    borderRadius: BorderRadius.xl,
-    padding: Spacing.lg,
-    marginBottom: Spacing.lg,
-    borderWidth: 0,
-  },
-  sectionHeader: {
+  centered: { justifyContent: 'center', alignItems: 'center' },
+  content: { padding: Spacing.base, paddingBottom: Spacing.xl },
+  row: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: Spacing.lg,
+    gap: Spacing.md,
+    marginTop: Spacing.base,
   },
-  sectionIconBg: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: Colors.primaryFaded,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: Spacing.sm,
+  rowItem: {
+    flex: 1,
   },
-  sectionTitle: {
-    fontSize: Typography.lg,
-    fontWeight: Typography.bold,
-    color: Colors.text,
-  },
-  submitContainer: { marginTop: Spacing.xs },
-});
+}));

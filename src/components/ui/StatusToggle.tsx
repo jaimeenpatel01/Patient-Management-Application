@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Colors, Typography } from '@/constants/theme';
+import { Animated, Pressable, Text, View } from 'react-native';
+import { Typography, makeStyles } from '@/constants/theme';
 
-const TRACK_WIDTH = 40;
-const TRACK_HEIGHT = 24;
-const THUMB_SIZE = 20;
+const TRACK_WIDTH = 34;
+const TRACK_HEIGHT = 20;
+const THUMB_SIZE = 16;
 const THUMB_INSET = 2;
 const THUMB_TRAVEL = TRACK_WIDTH - THUMB_SIZE - THUMB_INSET * 2;
 
@@ -30,6 +30,7 @@ export function StatusToggle({
   disabled = false,
   accessibilityLabel,
 }: StatusToggleProps) {
+  const { Colors, isDark, styles } = useStyles();
   const [displayOn, setDisplayOn] = useState(value);
   const progress = useRef(new Animated.Value(value ? 1 : 0)).current;
 
@@ -51,9 +52,16 @@ export function StatusToggle({
     onToggle(next);
   };
 
+  // Dark mode drops `success` green for this control (it reads as a status
+  // colour elsewhere — paid, completed — not a toggle state) in favour of the
+  // brand teal. Light mode is unchanged.
   const trackColor = progress.interpolate({
     inputRange: [0, 1],
-    outputRange: [Colors.disabled, Colors.primary],
+    outputRange: [Colors.disabled, isDark ? Colors.primaryFill : Colors.success],
+  });
+  const thumbColor = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: isDark ? [Colors.textSecondary, Colors.textInverse] : [Colors.surface, Colors.surface],
   });
   const thumbX = progress.interpolate({
     inputRange: [0, 1],
@@ -71,10 +79,10 @@ export function StatusToggle({
       accessibilityLabel={accessibilityLabel}
     >
       <Animated.View style={[styles.track, { backgroundColor: trackColor }]}>
-        <Animated.View style={[styles.thumb, { transform: [{ translateX: thumbX }] }]} />
+        <Animated.View style={[styles.thumb, { backgroundColor: thumbColor, transform: [{ translateX: thumbX }] }]} />
       </Animated.View>
       <View>
-        <Text style={[styles.label, { color: displayOn ? Colors.primary : Colors.textTertiary }]}>
+        <Text style={[styles.label, { color: displayOn ? (isDark ? Colors.primary : Colors.success) : Colors.textTertiary }]}>
           {displayOn ? activeLabel : inactiveLabel}
         </Text>
       </View>
@@ -82,7 +90,7 @@ export function StatusToggle({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     minWidth: 60,
     minHeight: 44,
@@ -100,7 +108,6 @@ const styles = StyleSheet.create({
     width: THUMB_SIZE,
     height: THUMB_SIZE,
     borderRadius: THUMB_SIZE / 2,
-    backgroundColor: Colors.surface,
     shadowColor: Colors.text,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.25,
@@ -112,4 +119,4 @@ const styles = StyleSheet.create({
     fontWeight: Typography.semibold,
     letterSpacing: 0.2,
   },
-});
+}));

@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import {
   Image,
   Linking,
-  StyleSheet,
   Text,
   TouchableOpacity,
   View
@@ -14,13 +13,14 @@ import { useRouter } from 'expo-router';
 
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { BorderRadius, Colors, Shadows, Spacing, Typography } from '@/constants/theme';
+import { BorderRadius, Spacing, Typography, makeStyles } from '@/constants/theme';
 import { useAlert } from '@/contexts/AlertContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useAuth } from '@/hooks/useAuth';
 import { updateProfile, uploadAvatar } from '@/services/profileService';
 
 export default function CompleteProfileScreen() {
+  const { Colors, Shadows, styles } = useStyles();
   const router = useRouter();
   const { user, profile, setIsFirstTimeGoogleSignIn, refreshProfile } = useAuth();
   const { showAlert } = useAlert();
@@ -162,7 +162,7 @@ export default function CompleteProfileScreen() {
           {/* Avatar Upload Section */}
           <View style={styles.avatarSection}>
             <TouchableOpacity
-              style={[styles.avatarContainer, Shadows.sm]}
+              style={[Shadows.sm, styles.avatarContainer]}
               onPress={handleAvatarUpload}
               activeOpacity={0.8}
             >
@@ -229,7 +229,7 @@ export default function CompleteProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 0,
     right: 0,
-    backgroundColor: Colors.primary,
+    backgroundColor: Colors.primaryFill,
     width: 32,
     height: 32,
     borderRadius: 16,
@@ -330,4 +330,4 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     fontWeight: Typography.medium,
   },
-});
+}));

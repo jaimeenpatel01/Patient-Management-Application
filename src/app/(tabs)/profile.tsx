@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
@@ -13,9 +12,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/hooks/useAuth';
 import { useAlert } from '@/contexts/AlertContext';
 import { getDoctorDisplayName } from '@/lib/formatters';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 
 export default function ProfileScreen() {
+  const { Colors, Shadows, styles } = useStyles();
   const { user, profile, signOut } = useAuth();
   const { showAlert } = useAlert();
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -89,6 +89,11 @@ export default function ProfileScreen() {
       icon: 'language-outline',
       label: 'Language',
       onPress: () => router.push('/profile/language' as any),
+    },
+    {
+      icon: 'contrast-outline',
+      label: 'Appearance',
+      onPress: () => router.push('/profile/appearance' as any),
     },
   ];
 
@@ -228,6 +233,7 @@ interface MenuItemProps {
 }
 
 function MenuItem({ icon, label, onPress }: MenuItemProps) {
+  const { Colors, styles } = useStyles();
   return (
     <TouchableOpacity style={styles.menuItem} onPress={onPress} activeOpacity={0.6}>
       <View style={styles.menuItemLeft}>
@@ -243,7 +249,7 @@ function MenuItem({ icon, label, onPress }: MenuItemProps) {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -369,4 +375,4 @@ const styles = StyleSheet.create({
     color: Colors.textTertiary,
     textDecorationLine: 'underline',
   },
-});
+}));

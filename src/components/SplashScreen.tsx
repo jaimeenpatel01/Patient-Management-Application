@@ -9,6 +9,8 @@ import {
   Easing,
 } from 'react-native';
 
+import { makeStyles } from '@/constants/theme';
+
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 // ════════════════════════════════════════════════════════════════════════════════
@@ -29,6 +31,7 @@ export default function SplashScreen({
   onFinished,
   holdDuration = 500,
 }: SplashScreenProps) {
+  const { styles } = useStyles();
   // ── Animations ──────────────────────────────────────────────────────────────
   const containerOpacity = useRef(new Animated.Value(1)).current;
   const logoScale = useRef(new Animated.Value(0.6)).current;
@@ -248,17 +251,17 @@ export default function SplashScreen({
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     flex: 1,
-    backgroundColor: '#F8FFFE',
+    backgroundColor: Colors.background,
     overflow: 'hidden',
   },
 
   // ── Background layers ────────────────────────────────────────────────────
   bgTop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#F8FFFE',
+    backgroundColor: Colors.background,
   },
   bgBottom: {
     position: 'absolute',
@@ -291,7 +294,7 @@ const styles = StyleSheet.create({
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#0D9488',
+    backgroundColor: Colors.primary,
     margin: 4,
   },
 
@@ -300,7 +303,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     fontSize: 28,
     fontWeight: '300',
-    color: '#0D9488',
+    color: Colors.primary,
   },
   cross1: { top: '8%', left: '10%' },
   cross2: { top: '14%', right: '15%' },
@@ -322,11 +325,11 @@ const styles = StyleSheet.create({
     width: 180,
     height: 180,
     borderRadius: 36,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 28,
-    shadowColor: '#0D9488',
+    shadowColor: Colors.shadow,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.15,
     shadowRadius: 24,
@@ -345,11 +348,11 @@ const styles = StyleSheet.create({
   },
   titlePhysio: {
     fontWeight: '700',
-    color: '#0F172A',
+    color: Colors.text,
   },
   titleDesk: {
     fontWeight: '700',
-    color: '#0D9488',
+    color: Colors.primary,
   },
 
   // ── Subtitle row with lines ───────────────────────────────────────────────
@@ -361,14 +364,14 @@ const styles = StyleSheet.create({
   subtitleLine: {
     width: 24,
     height: 2,
-    backgroundColor: '#0D9488',
+    backgroundColor: Colors.primary,
     borderRadius: 1,
   },
   subtitle: {
     fontSize: 13,
     fontWeight: '600',
     letterSpacing: 3,
-    color: '#0D9488',
+    color: Colors.primary,
   },
 
   // ── Bottom section ────────────────────────────────────────────────────────
@@ -379,7 +382,7 @@ const styles = StyleSheet.create({
   tagline: {
     fontSize: 16,
     fontWeight: '400',
-    color: '#475569',
+    color: Colors.textSecondary,
     letterSpacing: 0.5,
   },
 
@@ -421,4 +424,4 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: SCREEN_WIDTH * 0.5,
     borderTopRightRadius: SCREEN_WIDTH * 0.5,
   },
-});
+}));

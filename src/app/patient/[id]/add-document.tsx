@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Alert, TouchableOpacity, Image } from 'react-native';
+import { View, Text, ScrollView, Alert, TouchableOpacity, Image } from 'react-native';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { uploadDocument } from '@/services/documentService';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { ChipSelector } from '@/components/ui/ChipSelector';
@@ -17,6 +17,7 @@ import { useAlert } from '@/contexts/AlertContext';
 
 
 export default function AddDocumentScreen() {
+  const { Colors, styles } = useStyles();
   const { id: patientId } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { showAlert } = useAlert();
@@ -201,7 +202,7 @@ export default function AddDocumentScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
   content: { padding: Spacing.base, paddingBottom: Spacing['4xl'] },
   sectionTitle: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.text, marginBottom: Spacing.base },
@@ -216,7 +217,7 @@ const styles = StyleSheet.create({
   uploadBtnText: { fontSize: Typography.sm, fontWeight: Typography.medium, color: Colors.textSecondary },
   selectedFileCard: {
     backgroundColor: Colors.surface, borderRadius: BorderRadius.lg, padding: Spacing.base,
-    borderWidth: 1, borderColor: Colors.border, ...Shadows.sm,
+    ...Shadows.sm, borderWidth: 1, borderColor: Colors.border,
   },
   selectedFileHeader: { flexDirection: 'row', alignItems: 'center' },
   selectedFileInfo: { flex: 1, marginLeft: Spacing.md },
@@ -226,4 +227,4 @@ const styles = StyleSheet.create({
   previewImage: { width: '100%', height: 200, borderRadius: BorderRadius.md, marginTop: Spacing.md },
   errorText: { fontSize: Typography.sm, color: Colors.error, marginTop: Spacing.sm },
   submitContainer: { marginTop: Spacing.lg },
-});
+}));

@@ -1,18 +1,19 @@
 import React, { useState, useCallback, useRef, useEffect, memo, useMemo } from 'react';
-import { View, Text, StyleSheet, SectionList, TouchableOpacity, RefreshControl, ScrollView } from 'react-native';
+import { View, Text, SectionList, TouchableOpacity, RefreshControl, ScrollView } from 'react-native';
 import { useRouter, useFocusEffect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
 import { useAlert } from '@/contexts/AlertContext';
 import { useAuth } from '@/hooks/useAuth';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
+import { useTabBarMetrics } from '@/hooks/useTabBarMetrics';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { getPayments, deletePayment, getRevenueStatistics, PaymentWithPatient, RevenueStats } from '@/services/offline/paymentService.offline';
 import { groupItemsByDate, toLocalDateString } from '@/lib/formatters';
 import { generateInvoiceHtml, getInvoiceNumber } from '@/lib/invoiceTemplate';
+import { invoiceFileName } from '@/lib/exportFileName';
+import { sharePdf } from '@/lib/pdfExport';
 
 const PAGE_SIZE = 20;
 
@@ -30,6 +31,7 @@ interface PaymentItemProps {
 }
 
 const PaymentItem = memo(function PaymentItem({ item, onMenuPress, isFirst, isLast }: PaymentItemProps) {
+  const { Colors, styles } = useStyles();
   const patientName = item.patient?.full_name || 'Unknown Patient';
   const statusLabel =
     item.status === 'paid' ? 'Paid' : item.status === 'partially_paid' ? 'Partial' : 'Pending';
@@ -69,6 +71,8 @@ const PaymentItem = memo(function PaymentItem({ item, onMenuPress, isFirst, isLa
 });
 
 export default function PaymentsScreen() {
+  const { Colors, Shadows, styles } = useStyles();
+  const { overlayHeight } = useTabBarMetrics();
   const router = useRouter();
   const { showAlert } = useAlert();
   const { profile } = useAuth();
@@ -191,20 +195,21 @@ export default function PaymentsScreen() {
       return;
     }
     try {
+      const patientName = payment.patient?.full_name || 'Unknown Patient';
+      const invoiceNumber = getInvoiceNumber(payment);
       const html = generateInvoiceHtml(
         payment,
         {
-          full_name: payment.patient?.full_name || 'Unknown Patient',
+          full_name: patientName,
           phone: payment.patient?.phone || undefined,
         },
         profile
       );
-      const { uri } = await Print.printToFileAsync({ html });
-      await Sharing.shareAsync(uri, {
-        UTI: '.pdf',
-        mimeType: 'application/pdf',
-        dialogTitle: `${getInvoiceNumber(payment)} Invoice`,
-      });
+      await sharePdf(
+        html,
+        invoiceFileName(invoiceNumber, patientName, payment.payment_date),
+        `${invoiceNumber} Invoice`
+      );
     } catch (error: any) {
       showAlert('Error', error.message || 'Failed to generate invoice.');
     }
@@ -299,8 +304,8 @@ export default function PaymentsScreen() {
       <Tabs.Screen 
         options={{ 
           headerRight: () => (
-            <TouchableOpacity onPress={() => setShowDatePicker(true)} style={{ marginRight: Spacing.base, padding: Spacing.xs }}>
-              <Ionicons name="calendar-outline" size={24} color={Colors.primary} />
+            <TouchableOpacity onPress={() => setShowDatePicker(true)} style={{ padding: Spacing.xs }}>
+              <Ionicons name="calendar-outline" size={24} color={Colors.textInverse} />
             </TouchableOpacity>
           )
         }} 
@@ -335,9 +340,9 @@ export default function PaymentsScreen() {
           </View>
         )}
         ListHeaderComponent={renderHeader}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingBottom: overlayHeight }]}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} />
+          <RefreshControl progressBackgroundColor={Colors.surface} refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} />
         }
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.5}
@@ -391,7 +396,7 @@ export default function PaymentsScreen() {
       />
 
       <TouchableOpacity 
-        style={styles.fab}
+        style={[styles.fab, { bottom: overlayHeight }]}
         onPress={() => router.push('/payment/add' as any)}
       >
         <Ionicons name="add" size={30} color={Colors.textInverse} />
@@ -400,7 +405,7 @@ export default function PaymentsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
   listContent: { padding: Spacing.base, paddingBottom: Spacing['6xl'], paddingTop: Spacing.md },
   
@@ -463,8 +468,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
   },
   filterChipActive: {
-    backgroundColor: Colors.primaryDark,
-    borderColor: Colors.primaryDark,
+    backgroundColor: Colors.primaryFill,
+    borderColor: Colors.primaryFill,
   },
   filterChipText: {
     fontSize: Typography.sm,
@@ -529,7 +534,7 @@ const styles = StyleSheet.create({
   
   fab: {
     position: 'absolute', bottom: Spacing.xl, right: Spacing.xl,
-    width: 56, height: 56, borderRadius: 28, backgroundColor: Colors.primary,
+    width: 56, height: 56, borderRadius: 28, backgroundColor: Colors.primaryFill,
     justifyContent: 'center', alignItems: 'center', ...Shadows.xl,
   },
-});
+}));

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Stack } from 'expo-router';
-import { STACK_HEADER_OPTIONS } from '@/constants/theme';
+import { useStackHeaderOptions } from '@/components/ui/ScreenHeader';
 
 export default function AttendanceLayout() {
-  return <Stack screenOptions={STACK_HEADER_OPTIONS} />;
+  return <Stack screenOptions={useStackHeaderOptions()} />;
 }

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, TextInput, TouchableOpacity, Pressable, StyleSheet, StyleProp, ViewStyle } from 'react-native';
+import { View, TextInput, TouchableOpacity, Pressable, StyleProp, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 
 interface SearchFilterProps {
   value: string;
@@ -18,6 +18,7 @@ export const SearchFilter = React.memo(function SearchFilter({
   debounceMs = 300, 
   containerStyle 
 }: SearchFilterProps) {
+  const { Colors, styles } = useStyles();
   const [localValue, setLocalValue] = useState(value);
   const inputRef = useRef<TextInput>(null);
 
@@ -58,7 +59,7 @@ export const SearchFilter = React.memo(function SearchFilter({
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -75,4 +76,4 @@ const styles = StyleSheet.create({
     marginLeft: Spacing.sm,
     height: '100%',
   },
-});
+}));

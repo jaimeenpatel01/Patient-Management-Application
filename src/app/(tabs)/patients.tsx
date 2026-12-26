@@ -4,7 +4,6 @@ import {
   Text,
   FlatList,
   TouchableOpacity,
-  StyleSheet,
   ActivityIndicator,
   RefreshControl,
   LayoutAnimation,
@@ -13,9 +12,11 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { getPatients, updatePatient } from '@/services/offline/patientService.offline';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
+import { useTabBarMetrics } from '@/hooks/useTabBarMetrics';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PatientSearchPicker } from '@/components/ui/PatientSearchPicker';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { StatusToggle } from '@/components/ui/StatusToggle';
 import { useToast } from '@/contexts/ToastContext';
 import { getReadableError } from '@/lib/errorMessages';
@@ -26,6 +27,8 @@ import type { Patient } from '@/types';
 const STATUS_CHANGE_DELAY_MS = 250;
 
 export default function PatientsScreen() {
+  const { Colors, Shadows, styles } = useStyles();
+  const { overlayHeight } = useTabBarMetrics();
   const { t } = useTranslation();
   const router = useRouter();
   const { showToast } = useToast();
@@ -58,6 +61,14 @@ export default function PatientsScreen() {
     setIsRefreshing(false);
   };
 
+  const statusOptions = React.useMemo(
+    () => [
+      { label: t('patients.active'), value: 'active' as const },
+      { label: t('patients.inactive'), value: 'inactive' as const },
+    ],
+    [t]
+  );
+
   const filteredPatients = React.useMemo(() => {
     return patients.filter(p => 
       filterStatus === 'active' ? p.is_active !== false : p.is_active === false
@@ -85,32 +96,29 @@ export default function PatientsScreen() {
 
   const renderPatientCard = useCallback(({ item }: { item: Patient }) => (
     <TouchableOpacity
-      style={[styles.patientCard, Shadows.md]}
+      style={[Shadows.md, styles.patientCard]}
       onPress={() => router.push(`/patient/${item.id}` as any)}
       activeOpacity={0.7}
     >
-      <View style={[styles.cardAccent, item.is_active === false && { backgroundColor: Colors.border }]} />
-      <View style={styles.cardContent}>
-        <View style={[styles.avatarContainer, item.is_active === false && { backgroundColor: Colors.surfaceSecondary, borderColor: Colors.border }]}>
-          <Text style={[styles.avatarText, item.is_active === false && { color: Colors.textSecondary }]}>{getInitials(item.full_name)}</Text>
-        </View>
-        <View style={styles.patientInfo}>
-          <Text style={[styles.patientName, item.is_active === false && { color: Colors.textSecondary }]} numberOfLines={1}>{item.full_name}</Text>
-          <View style={styles.patientMeta}>
-            <Ionicons name="call-outline" size={14} color={Colors.textTertiary} />
-            <Text style={styles.patientMetaText}>{item.phone || t('patients.noPhone')}</Text>
-          </View>
-        </View>
-        <StatusToggle
-          value={item.is_active !== false}
-          onToggle={(next) => changePatientStatus(item, next)}
-          activeLabel={t('patients.active')}
-          inactiveLabel={t('patients.inactive')}
-          accessibilityLabel={t('patients.statusToggleLabel', { name: item.full_name })}
-        />
+      <View style={[styles.avatarContainer, item.is_active === false && { backgroundColor: Colors.surfaceSecondary, borderColor: Colors.border }]}>
+        <Text style={[styles.avatarText, item.is_active === false && { color: Colors.textSecondary }]}>{getInitials(item.full_name)}</Text>
       </View>
+      <View style={styles.patientInfo}>
+        <Text style={[styles.patientName, item.is_active === false && { color: Colors.textSecondary }]} numberOfLines={1}>{item.full_name}</Text>
+        <View style={styles.patientMeta}>
+          <Ionicons name="call-outline" size={14} color={Colors.textTertiary} />
+          <Text style={styles.patientMetaText}>{item.phone || t('patients.noPhone')}</Text>
+        </View>
+      </View>
+      <StatusToggle
+        value={item.is_active !== false}
+        onToggle={(next) => changePatientStatus(item, next)}
+        activeLabel={t('patients.active')}
+        inactiveLabel={t('patients.inactive')}
+        accessibilityLabel={t('patients.statusToggleLabel', { name: item.full_name })}
+      />
     </TouchableOpacity>
-  ), [router, t, changePatientStatus]);
+  ), [router, t, changePatientStatus, styles, Colors, Shadows]);
 
   if (isLoading && patients.length === 0) {
     return (
@@ -139,20 +147,11 @@ export default function PatientsScreen() {
         />
         
         <View style={styles.filterTabs}>
-          <TouchableOpacity
-            style={[styles.filterTab, filterStatus === 'active' && styles.filterTabActive]}
-            onPress={() => setFilterStatus('active')}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.filterTabText, filterStatus === 'active' && styles.filterTabTextActive]}>{t('patients.active')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.filterTab, filterStatus === 'inactive' && styles.filterTabActive]}
-            onPress={() => setFilterStatus('inactive')}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.filterTabText, filterStatus === 'inactive' && styles.filterTabTextActive]}>{t('patients.inactive')}</Text>
-          </TouchableOpacity>
+          <SegmentedControl
+            options={statusOptions}
+            value={filterStatus}
+            onChange={setFilterStatus}
+          />
         </View>
       </View>
 
@@ -189,10 +188,10 @@ export default function PatientsScreen() {
           data={filteredPatients}
           keyExtractor={(item) => item.id}
           renderItem={renderPatientCard}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingBottom: overlayHeight }]}
           showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl
+            <RefreshControl progressBackgroundColor={Colors.surface}
               refreshing={isRefreshing}
               onRefresh={handleRefresh}
               tintColor={Colors.primary}
@@ -204,7 +203,7 @@ export default function PatientsScreen() {
 
       {/* Floating Action Button */}
       <TouchableOpacity
-        style={styles.fab}
+        style={[styles.fab, { bottom: overlayHeight }]}
         onPress={() => router.push('/patient/add' as any)}
         activeOpacity={0.8}
       >
@@ -214,7 +213,7 @@ export default function PatientsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -234,30 +233,7 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.borderLight,
   },
   filterTabs: {
-    flexDirection: 'row',
-    backgroundColor: Colors.surfaceSecondary,
-    borderRadius: BorderRadius.full,
-    padding: 3,
     marginTop: Spacing.sm,
-  },
-  filterTab: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 6,
-    borderRadius: BorderRadius.full,
-  },
-  filterTabActive: {
-    backgroundColor: Colors.surface,
-    ...Shadows.sm,
-  },
-  filterTabText: {
-    fontSize: Typography.sm,
-    color: Colors.textSecondary,
-    fontWeight: Typography.medium,
-  },
-  filterTabTextActive: {
-    color: Colors.primary,
-    fontWeight: Typography.bold,
   },
 
   errorBanner: {
@@ -291,17 +267,10 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.xl,
     marginBottom: Spacing.md,
     flexDirection: 'row',
-    overflow: 'hidden',
-    borderWidth: 0,
-  },
-  cardAccent: {
-    width: 6,
-    backgroundColor: Colors.primaryLight,
-  },
-  cardContent: {
-    flex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
     padding: Spacing.base,
   },
   avatarContainer: {
@@ -346,9 +315,9 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: Colors.primary,
+    backgroundColor: Colors.primaryFill,
     justifyContent: 'center',
     alignItems: 'center',
     ...Shadows.xl,
   },
-});
+}));

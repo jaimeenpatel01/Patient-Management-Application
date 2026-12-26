@@ -1,27 +1,36 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { Colors, Typography, BorderRadius } from '@/constants/theme';
+import { View, Text } from 'react-native';
+import { Typography, BorderRadius, makeStyles, makeThemed } from '@/constants/theme';
+import { withAlpha } from '@/lib/colorUtils';
 
 interface StatusBadgeProps {
   status: string;
 }
 
-const STATUS_CONFIG: Record<string, { bg: string; text: string; border: string }> = {
-  paid: { bg: Colors.successLight, text: Colors.success, border: 'rgba(22, 163, 74, 0.25)' },
-  completed: { bg: Colors.successLight, text: Colors.success, border: 'rgba(22, 163, 74, 0.25)' },
-  active: { bg: Colors.successLight, text: Colors.success, border: 'rgba(22, 163, 74, 0.25)' },
-  pending: { bg: Colors.warningLight, text: Colors.warning, border: 'rgba(217, 119, 6, 0.25)' },
-  scheduled: { bg: Colors.infoLight, text: Colors.info, border: 'rgba(37, 99, 235, 0.25)' },
-  cancelled: { bg: Colors.errorLight, text: Colors.error, border: 'rgba(220, 38, 38, 0.25)' },
-  inactive: { bg: Colors.errorLight, text: Colors.error, border: 'rgba(220, 38, 38, 0.25)' },
-  no_show: { bg: Colors.warningLight, text: Colors.warning, border: 'rgba(217, 119, 6, 0.25)' },
-  waiting: { bg: Colors.warningLight, text: Colors.warning, border: 'rgba(217, 119, 6, 0.25)' },
-  contacted: { bg: Colors.primaryFaded, text: Colors.primary, border: 'rgba(13, 148, 136, 0.25)' },
-};
+type StatusStyle = { bg: string; text: string; border: string };
 
-const DEFAULT_CONFIG = { bg: Colors.surfaceSecondary, text: Colors.textSecondary, border: Colors.border };
+const useStatusConfig = makeThemed(({ Colors }) => ({
+  STATUS_CONFIG: {
+    paid: { bg: Colors.successLight, text: Colors.success, border: withAlpha(Colors.success, 0.3) },
+    completed: { bg: Colors.successLight, text: Colors.success, border: withAlpha(Colors.success, 0.3) },
+    active: { bg: Colors.successLight, text: Colors.success, border: withAlpha(Colors.success, 0.3) },
+    pending: { bg: Colors.warningLight, text: Colors.warning, border: withAlpha(Colors.warning, 0.3) },
+    scheduled: { bg: Colors.infoLight, text: Colors.info, border: withAlpha(Colors.info, 0.3) },
+    cancelled: { bg: Colors.errorLight, text: Colors.error, border: withAlpha(Colors.error, 0.3) },
+    inactive: { bg: Colors.errorLight, text: Colors.error, border: withAlpha(Colors.error, 0.3) },
+    no_show: { bg: Colors.warningLight, text: Colors.warning, border: withAlpha(Colors.warning, 0.3) },
+    waiting: { bg: Colors.warningLight, text: Colors.warning, border: withAlpha(Colors.warning, 0.3) },
+    contacted: { bg: Colors.primaryFaded, text: Colors.primary, border: withAlpha(Colors.primary, 0.3) },
+  } as Record<string, StatusStyle>,
+
+  DEFAULT_CONFIG: { bg: Colors.surfaceSecondary, text: Colors.textSecondary, border: Colors.border } as StatusStyle,
+}));
 
 function StatusBadgeInner({ status }: StatusBadgeProps) {
+  const { styles } = useStyles();
+  const {
+    themed: { STATUS_CONFIG, DEFAULT_CONFIG },
+  } = useStatusConfig();
   const config = STATUS_CONFIG[status] || DEFAULT_CONFIG;
 
   return (
@@ -44,7 +53,7 @@ function StatusBadgeInner({ status }: StatusBadgeProps) {
 
 export const StatusBadge = React.memo(StatusBadgeInner);
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(() => ({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -64,4 +73,4 @@ const styles = StyleSheet.create({
     fontWeight: Typography.bold,
     letterSpacing: 0.3,
   },
-});
+}));

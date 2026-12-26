@@ -3,11 +3,10 @@ import {
   TouchableOpacity,
   Text,
   ActivityIndicator,
-  StyleSheet,
   type ViewStyle,
   type TextStyle,
 } from 'react-native';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles, makeThemed } from '@/constants/theme';
 
 type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost';
 type ButtonSize = 'sm' | 'md' | 'lg';
@@ -37,6 +36,10 @@ export const Button = React.memo(function Button({
   textStyle,
   fullWidth = true,
 }: ButtonProps) {
+  const { Colors, styles } = useStyles();
+  const {
+    themed: { variantStyles, variantShadows, variantTextStyles },
+  } = useVariants();
   const isDisabled = disabled || loading;
 
   return (
@@ -79,7 +82,7 @@ export const Button = React.memo(function Button({
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(() => ({
   base: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -97,7 +100,7 @@ const styles = StyleSheet.create({
   text: {
     fontWeight: Typography.semibold,
   },
-});
+}));
 
 const sizeStyles: Record<ButtonSize, ViewStyle> = {
   sm: {
@@ -123,53 +126,59 @@ const sizeTextStyles: Record<ButtonSize, TextStyle> = {
   lg: { fontSize: Typography.lg },
 };
 
-const variantStyles: Record<ButtonVariant, ViewStyle> = {
-  primary: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  secondary: {
-    backgroundColor: Colors.primaryFaded,
-    borderColor: Colors.primaryFaded,
-  },
-  outline: {
-    backgroundColor: 'transparent',
-    borderColor: Colors.primaryLight,
-  },
-  danger: {
-    backgroundColor: Colors.error,
-    borderColor: Colors.error,
-  },
-  ghost: {
-    backgroundColor: 'transparent',
-    borderColor: 'transparent',
-  },
-};
+interface ButtonVariantStyles {
+  variantStyles: Record<ButtonVariant, ViewStyle>;
+  variantShadows: Record<ButtonVariant, ViewStyle>;
+  variantTextStyles: Record<ButtonVariant, TextStyle>;
+}
 
-const variantShadows: Record<ButtonVariant, ViewStyle> = {
-  primary: {
-    shadowColor: Colors.shadowPrimary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 12,
-    elevation: 4,
+const useVariants = makeThemed<ButtonVariantStyles>(({ Colors }) => ({
+  variantStyles: {
+    primary: {
+      backgroundColor: Colors.primaryFill,
+      borderColor: Colors.primaryFill,
+    },
+    secondary: {
+      backgroundColor: Colors.primaryFaded,
+      borderColor: Colors.primaryFaded,
+    },
+    outline: {
+      backgroundColor: 'transparent',
+      borderColor: Colors.primaryLight,
+    },
+    danger: {
+      backgroundColor: Colors.errorFill,
+      borderColor: Colors.errorFill,
+    },
+    ghost: {
+      backgroundColor: 'transparent',
+      borderColor: 'transparent',
+    },
   },
-  secondary: {},
-  outline: {},
-  danger: {
-    shadowColor: Colors.shadowDanger,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 12,
-    elevation: 4,
+  variantShadows: {
+    primary: {
+      shadowColor: Colors.shadowPrimary,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 1,
+      shadowRadius: 12,
+      elevation: 4,
+    },
+    secondary: {},
+    outline: {},
+    danger: {
+      shadowColor: Colors.shadowDanger,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 1,
+      shadowRadius: 12,
+      elevation: 4,
+    },
+    ghost: {},
   },
-  ghost: {},
-};
-
-const variantTextStyles: Record<ButtonVariant, TextStyle> = {
-  primary: { color: Colors.textInverse },
-  secondary: { color: Colors.primary },
-  outline: { color: Colors.primary },
-  danger: { color: Colors.textInverse },
-  ghost: { color: Colors.primary },
-};
+  variantTextStyles: {
+    primary: { color: Colors.textInverse },
+    secondary: { color: Colors.primary },
+    outline: { color: Colors.primary },
+    danger: { color: Colors.textInverse },
+    ghost: { color: Colors.primary },
+  },
+}));

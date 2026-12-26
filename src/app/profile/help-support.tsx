@@ -2,14 +2,14 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { SUPPORT_EMAIL } from '@/constants/options';
+import { useOnboarding } from '@/contexts/OnboardingContext';
 
 // ─── FAQ Data ─────────────────────────────────────────────────────────────────
 
@@ -77,6 +77,10 @@ const FAQ_ITEMS = [
 ];
 
 export default function HelpSupportScreen() {
+  const { Colors, Shadows, styles } = useStyles();
+  // Clearing the flag is enough: the redirect gate in the root layout sees
+  // the tour as unseen again and pushes it.
+  const { replay } = useOnboarding();
   return (
     <View style={{ flex: 1, backgroundColor: Colors.background }}>
       <ScrollView
@@ -108,6 +112,13 @@ export default function HelpSupportScreen() {
                 )
               }
             />
+            <View style={styles.divider} />
+            <MenuItem
+              icon="sparkles-outline"
+              label="Replay the Tour"
+              subtitle="See what PhysioDesk can do, again"
+              onPress={replay}
+            />
           </View>
         </View>
 
@@ -138,6 +149,7 @@ interface MenuItemProps {
 }
 
 function MenuItem({ icon, label, subtitle, onPress }: MenuItemProps) {
+  const { Colors, styles } = useStyles();
   return (
     <TouchableOpacity style={styles.menuItem} onPress={onPress} activeOpacity={0.6}>
       <View style={styles.menuItemLeft}>
@@ -162,6 +174,7 @@ interface FAQItemProps {
 }
 
 function FAQItem({ question, answer }: FAQItemProps) {
+  const { Colors, styles } = useStyles();
   const [isExpanded, setIsExpanded] = useState(false);
 
   return (
@@ -185,7 +198,7 @@ function FAQItem({ question, answer }: FAQItemProps) {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -280,4 +293,4 @@ const styles = StyleSheet.create({
     lineHeight: Typography.sm * Typography.relaxed,
     marginTop: Spacing.sm,
   },
-});
+}));

@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { Button } from './Button';
 
 interface EmptyStateProps {
@@ -19,6 +19,7 @@ export const EmptyState = React.memo(function EmptyState({
   actionLabel,
   onAction,
 }: EmptyStateProps) {
+  const { Colors, styles } = useStyles();
   return (
     <View style={styles.container}>
       <View style={styles.iconCircle}>
@@ -41,7 +42,7 @@ export const EmptyState = React.memo(function EmptyState({
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     justifyContent: 'center',
@@ -75,4 +76,4 @@ const styles = StyleSheet.create({
   actionContainer: {
     marginTop: Spacing.xl,
   },
-});
+}));

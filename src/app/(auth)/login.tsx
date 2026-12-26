@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   TouchableOpacity,
   Image,
   Dimensions,
@@ -15,12 +14,13 @@ import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/contexts/ToastContext';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 /** Decorative "+" cross element */
 function CrossMark({ style }: { style?: object }) {
+  const { styles } = useStyles();
   return (
     <View style={[styles.cross, style]} pointerEvents="none">
       <View style={styles.crossH} />
@@ -30,6 +30,7 @@ function CrossMark({ style }: { style?: object }) {
 }
 
 export default function LoginScreen() {
+  const { Colors, styles } = useStyles();
   const { t } = useTranslation();
   const { signIn, signInWithGoogle } = useAuth();
   const { showToast } = useToast();
@@ -225,7 +226,7 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.surface,
@@ -415,4 +416,4 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     fontWeight: Typography.bold,
   },
-});
+}));

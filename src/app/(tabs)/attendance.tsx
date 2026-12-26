@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, SectionList, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, Text, SectionList, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
 import { useRouter, useFocusEffect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -7,11 +7,15 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useAlert } from '@/contexts/AlertContext';
 import { getAttendances, deleteAttendance } from '@/services/offline/attendanceService.offline';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
+import { useTabBarMetrics } from '@/hooks/useTabBarMetrics';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ActionMenu } from '@/components/ui/ActionMenu';
-import { formatTime12Hour, groupItemsByDate, toLocalDateString } from '@/lib/formatters';
+import { formatDayHeading, formatTimeParts, getInitials, groupItemsByDate, toLocalDateString } from '@/lib/formatters';
+import { attendanceEventFileName } from '@/lib/exportFileName';
 import type { Attendance } from '@/types';
+
+type AttendanceSection = { title: string; date: string; data: Attendance[] };
 
 const PAGE_SIZE = 20;
 
@@ -62,7 +66,8 @@ async function shareAttendanceAsCalendarEvent(attendance: Attendance): Promise<v
   lines.push('END:VEVENT', 'END:VCALENDAR');
 
   const ics = lines.join('\r\n');
-  const path = `${FileSystem.cacheDirectory}attendance-${attendance.id}.ics`;
+  const fileName = attendanceEventFileName(patientName, attendance.attendance_date);
+  const path = `${FileSystem.cacheDirectory}${fileName}`;
   await FileSystem.writeAsStringAsync(path, ics, { encoding: FileSystem.EncodingType.UTF8 });
 
   if (await Sharing.isAvailableAsync()) {
@@ -75,6 +80,8 @@ async function shareAttendanceAsCalendarEvent(attendance: Attendance): Promise<v
 }
 
 export default function AttendanceScreen() {
+  const { Colors, Shadows, styles } = useStyles();
+  const { overlayHeight } = useTabBarMetrics();
   const router = useRouter();
   const { showAlert } = useAlert();
   
@@ -170,9 +177,23 @@ export default function AttendanceScreen() {
   };
 
   const sections = useMemo(
-    () => groupItemsByDate(attendances, (a) => a.attendance_date),
+    () =>
+      groupItemsByDate(attendances, (a) => a.attendance_date).map((section) => ({
+        ...section,
+        // The rail is a chronological spine, so a day is read the way it
+        // happened — morning to evening — while the days themselves still run
+        // newest-first. The service returns times descending, hence the sort.
+        data: section.data
+          .slice()
+          .sort((a, b) => a.attendance_time.localeCompare(b.attendance_time)),
+      })),
     [attendances]
   );
+
+  // The oldest day loaded can still gain visits from the next page, so its
+  // count would be short until they arrive. Every day above it is complete.
+  const partialDay = hasMore && sections.length > 0 ? sections[sections.length - 1].date : null;
+  const todayKey = toLocalDateString(new Date());
 
   const renderHeader = () => {
     if (!filterDate) return null;
@@ -191,41 +212,61 @@ export default function AttendanceScreen() {
     );
   };
 
-  const renderCard = useCallback(({ item }: { item: Attendance }) => {
+  const renderSectionHeader = useCallback(
+    ({ section }: { section: AttendanceSection }) => {
+      const { label, detail } = formatDayHeading(section.date);
+      const count = section.data.length;
+      return (
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionLabel, section.date === todayKey && styles.sectionLabelToday]}>
+            {label}
+          </Text>
+          {detail ? <Text style={styles.sectionDetail}>{detail}</Text> : null}
+          <View style={styles.sectionLine} />
+          {section.date === partialDay ? null : (
+            <Text style={styles.sectionCount}>{count === 1 ? '1 visit' : `${count} visits`}</Text>
+          )}
+        </View>
+      );
+    },
+    [styles, todayKey, partialDay]
+  );
+
+  const renderEntry = useCallback(({ item }: { item: Attendance }) => {
+    const { time, period } = formatTimeParts(item.attendance_time);
+    const name = item.patient?.full_name;
+
     return (
-      <View style={[styles.card, Shadows.md]}>
-        <View style={styles.cardAccent} />
-        <View style={styles.cardContent}>
+      <View style={styles.entry}>
+        <View style={styles.timeColumn}>
+          <Text style={styles.time}>{time}</Text>
+          {period ? <Text style={styles.period}>{period}</Text> : null}
+        </View>
+
+        {/* The line stretches over the card's bottom margin too, so the dots of
+            consecutive visits stay joined down the day. */}
+        <View style={styles.rail}>
+          <View style={styles.railLine} />
+          <View style={styles.railDot} />
+        </View>
+
+        <View style={[Shadows.md, styles.card]}>
           <View style={styles.cardHeader}>
-            <View style={styles.patientInfo}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>
-                  {item.patient?.full_name?.charAt(0).toUpperCase() || '?'}
-                </Text>
-              </View>
-              <View>
-                <Text style={styles.patientName}>{item.patient?.full_name || 'Unknown Patient'}</Text>
-                <View style={styles.dateTimeRow}>
-                  <Ionicons name="time-outline" size={14} color={Colors.textSecondary} />
-                  <Text style={styles.dateTimeText}>{formatTime12Hour(item.attendance_time)}</Text>
-                </View>
-              </View>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{name ? getInitials(name) : '?'}</Text>
             </View>
-            <View style={styles.actionsContainer}>
-              <TouchableOpacity onPress={() => setActiveActionId(item.id)} style={styles.actionBtn}>
-                <Ionicons name="ellipsis-vertical" size={20} color={Colors.textSecondary} />
-              </TouchableOpacity>
-            </View>
+            <Text style={styles.patientName} numberOfLines={1}>{name || 'Unknown Patient'}</Text>
+            <TouchableOpacity onPress={() => setActiveActionId(item.id)} style={styles.actionBtn} hitSlop={8}>
+              <Ionicons name="ellipsis-vertical" size={18} color={Colors.textTertiary} />
+            </TouchableOpacity>
           </View>
           {item.notes ? (
-            <View style={styles.notesContainer}>
-              <Text style={styles.notesText} numberOfLines={2}>{item.notes}</Text>
-            </View>
+            <Text style={styles.notesText} numberOfLines={2}>{item.notes}</Text>
           ) : null}
         </View>
       </View>
     );
-  }, []);
+  }, [styles, Colors, Shadows]);
 
   if (isLoading && !isRefreshing) {
     return (
@@ -240,8 +281,8 @@ export default function AttendanceScreen() {
       <Tabs.Screen 
         options={{ 
           headerRight: () => (
-            <TouchableOpacity onPress={() => setShowDatePicker(true)} style={{ marginRight: Spacing.base, padding: Spacing.xs }}>
-              <Ionicons name="calendar-outline" size={24} color={Colors.primary} />
+            <TouchableOpacity onPress={() => setShowDatePicker(true)} style={{ padding: Spacing.xs }}>
+              <Ionicons name="calendar-outline" size={24} color={Colors.textInverse} />
             </TouchableOpacity>
           )
         }} 
@@ -259,17 +300,11 @@ export default function AttendanceScreen() {
       <SectionList
         sections={sections}
         keyExtractor={(item) => item.id}
-        renderItem={renderCard}
+        renderItem={renderEntry}
         ListHeaderComponent={renderHeader}
-        renderSectionHeader={({ section: { title } }) => (
-          <View style={styles.sectionHeaderContainer}>
-            <Ionicons name="calendar" size={16} color={Colors.textTertiary} style={styles.sectionHeaderIcon} />
-            <Text style={styles.sectionHeaderText}>{title}</Text>
-            <View style={styles.sectionHeaderLine} />
-          </View>
-        )}
-        contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} />}
+        renderSectionHeader={renderSectionHeader}
+        contentContainerStyle={[styles.listContent, { paddingBottom: overlayHeight }]}
+        refreshControl={<RefreshControl progressBackgroundColor={Colors.surface} refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} />}
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.5}
         ListFooterComponent={
@@ -327,20 +362,20 @@ export default function AttendanceScreen() {
         ]}
       />
 
-      <TouchableOpacity style={styles.fab} onPress={() => router.push('/attendance/add' as any)} activeOpacity={0.8}>
+      <TouchableOpacity style={[styles.fab, { bottom: overlayHeight }]} onPress={() => router.push('/attendance/add' as any)} activeOpacity={0.8}>
         <Ionicons name="add" size={28} color={Colors.textInverse} />
       </TouchableOpacity>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
-  centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  listContent: { padding: Spacing.base, paddingBottom: Spacing['6xl'], paddingTop: Spacing.md },
+  centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.background },
+  listContent: { paddingHorizontal: Spacing.base, paddingTop: Spacing.sm, paddingBottom: Spacing['6xl'] },
   
   activeFilterContainer: {
-    marginBottom: Spacing.sm,
+    marginTop: Spacing.sm,
     flexDirection: 'row',
   },
   activeFilterChip: {
@@ -363,62 +398,109 @@ const styles = StyleSheet.create({
     padding: 2,
   },
 
-  sectionHeaderContainer: {
+  // A day header: how recent the day is, the date, then a rule out to the
+  // day's visit count.
+  sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: Spacing.lg,
-    marginBottom: Spacing.md,
-    paddingHorizontal: Spacing.xs,
+    gap: Spacing.sm,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.sm + 2,
+    paddingHorizontal: 2,
   },
-  sectionHeaderIcon: {
-    marginRight: Spacing.sm,
-  },
-  sectionHeaderText: {
-    fontSize: Typography.sm,
+  sectionLabel: {
+    fontSize: Typography.xs,
     fontWeight: Typography.bold,
+    letterSpacing: 1.2,
     color: Colors.textSecondary,
-    letterSpacing: 1,
   },
-  sectionHeaderLine: {
+  sectionLabelToday: {
+    color: Colors.primary,
+  },
+  sectionDetail: {
+    fontSize: Typography.xs,
+    fontWeight: Typography.medium,
+    color: Colors.textTertiary,
+  },
+  sectionLine: {
     flex: 1,
     height: 1,
     backgroundColor: Colors.border,
-    marginLeft: Spacing.md,
   },
-  
+  sectionCount: {
+    fontSize: Typography.xs,
+    fontWeight: Typography.bold,
+    color: Colors.textSecondary,
+    backgroundColor: Colors.surfaceSecondary,
+    borderRadius: BorderRadius.full,
+    paddingVertical: 4,
+    paddingHorizontal: 9,
+  },
+
+  // One visit on the timeline: time, rail, card.
+  entry: { flexDirection: 'row', alignItems: 'stretch' },
+  timeColumn: {
+    width: 54,
+    paddingTop: 16,
+    paddingRight: Spacing.sm + 2,
+    alignItems: 'flex-end',
+  },
+  time: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.text },
+  // Below Typography.xs on purpose: at 12 the meridiem competes with the hour
+  // it belongs to.
+  period: {
+    fontSize: 10,
+    fontWeight: Typography.semibold,
+    letterSpacing: 0.8,
+    color: Colors.textTertiary,
+    marginTop: 3,
+  },
+  rail: { width: 14, alignItems: 'center' },
+  railLine: { flex: 1, width: 2, borderRadius: 1, backgroundColor: Colors.border },
+  // Filled with the page background so it masks the line running behind it.
+  railDot: {
+    position: 'absolute',
+    top: 16,
+    left: 1,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: Colors.background,
+    borderWidth: 2,
+    borderColor: Colors.primary,
+  },
+
   card: {
-    backgroundColor: Colors.surfaceElevated,
-    borderRadius: BorderRadius.xl,
-    marginBottom: Spacing.md,
-    flexDirection: 'row',
-    overflow: 'hidden',
-    borderWidth: 0,
-  },
-  cardAccent: {
-    width: 6,
-    backgroundColor: Colors.info,
-  },
-  cardContent: {
     flex: 1,
-    padding: Spacing.base,
+    marginLeft: Spacing.sm + 2,
+    marginBottom: Spacing.md + 2,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
   },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  patientInfo: { flexDirection: 'row', alignItems: 'center', flex: 1 },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm + 2 },
   avatar: {
-    width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.infoLight,
-    justifyContent: 'center', alignItems: 'center', marginRight: Spacing.md,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: Colors.primaryFaded,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  avatarText: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.info },
-  patientName: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.text, marginBottom: 4 },
-  dateTimeRow: { flexDirection: 'row', alignItems: 'center' },
-  dateTimeText: { fontSize: Typography.sm, color: Colors.textSecondary, marginLeft: 4, fontWeight: Typography.medium },
-  actionsContainer: { flexDirection: 'row', alignItems: 'center' },
-  actionBtn: { padding: Spacing.xs, marginLeft: Spacing.xs },
-  notesContainer: { marginTop: Spacing.md, paddingTop: Spacing.sm, borderTopWidth: 1, borderTopColor: Colors.borderLight },
-  notesText: { fontSize: Typography.sm, color: Colors.textSecondary, fontStyle: 'italic' },
+  avatarText: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.primary },
+  patientName: { flex: 1, fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.text },
+  actionBtn: { padding: 2 },
+  notesText: {
+    marginTop: Spacing.sm,
+    fontSize: Typography.sm,
+    lineHeight: 20,
+    color: Colors.textSecondary,
+  },
   fab: {
     position: 'absolute', bottom: Spacing.xl, right: Spacing.lg,
-    width: 56, height: 56, borderRadius: 28, backgroundColor: Colors.primary,
+    width: 56, height: 56, borderRadius: 28, backgroundColor: Colors.primaryFill,
     justifyContent: 'center', alignItems: 'center', ...Shadows.xl,
   },
-});
+}));

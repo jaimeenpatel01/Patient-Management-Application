@@ -15,6 +15,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as syncQueue from './syncQueue';
 import * as offlineCache from './offlineCache';
+import { cacheWindowStart } from './appointmentWindow';
 
 // Original services (not the offline wrappers — we write directly to Supabase here)
 import {
@@ -247,7 +248,10 @@ async function refreshCollectionCaches(): Promise<void> {
       getPatients('all'),
       getAttendances(undefined, 0, 100),
       getPayments(0, 100),
-      getAppointments(undefined, 0, 100),
+      // Recent history plus everything upcoming, so both segments of the
+      // Appointments tab have something to show offline. Without a lower bound
+      // this cached the 100 oldest appointments on record instead.
+      getAppointments({ fromDate: cacheWindowStart(new Date()) }, 0, 200),
     ]);
 
     if (patientsRes.status === 'fulfilled' && patientsRes.value.data) {

@@ -4,6 +4,9 @@
 const TOKEN = document.querySelector('meta[name="admin-token"]').content;
 const $ = (sel, root = document) => root.querySelector(sel);
 
+// Mirrors HISTORY_MONTHS in src/lib/appointmentWindow.ts and admin/server.mjs.
+const HISTORY_MONTHS = 2;
+
 const state = {
   stats: null,
   users: [],
@@ -14,6 +17,7 @@ const state = {
   pendingSettings: null, // settings save awaiting confirm
   appUpdate: null, // { settings, app_version } from /api/app-settings; null until 014 is applied
   pendingAppUpdate: null, // app update save awaiting confirm
+  retention: null, // old-appointment counts from /api/appointment-retention; null until 018 is applied
   userSearch: '',
   userFilter: '',
   sort: { key: 'created_at', dir: -1 },
@@ -93,13 +97,15 @@ function banner(msg, kind = 'error') {
 async function loadAll() {
   $('#refresh').disabled = true;
   try {
-    const [stats, users, subs, appUpdate] = await Promise.all([
+    const [stats, users, subs, appUpdate, retention] = await Promise.all([
       api('/api/stats'),
       api('/api/users'),
       loadSubscriptions(),
       loadAppUpdate(),
+      loadRetention(),
     ]);
     state.appUpdate = appUpdate;
+    state.retention = retention;
     state.subsEnabled = !!subs;
     if (subs) {
       const byId = new Map(subs.userSubs.map((s) => [s.doctor_id, s]));
@@ -114,6 +120,7 @@ async function loadAll() {
     render();
     renderSettings(); // only re-rendered after a load, so switching tabs keeps unsaved edits
     renderAppUpdate();
+    renderMaintenance();
   } catch (err) {
     banner(err.message);
   } finally {
@@ -142,6 +149,16 @@ async function loadAppUpdate() {
   try {
     const data = await api('/api/app-settings');
     return data.settings ? data : null;
+  } catch (err) {
+    if (err.disabled) return null;
+    throw err;
+  }
+}
+
+// Returns null when the database doesn't have 018_appointment_retention.sql yet.
+async function loadRetention() {
+  try {
+    return await api('/api/appointment-retention');
   } catch (err) {
     if (err.disabled) return null;
     throw err;
@@ -704,12 +721,64 @@ function clearAppUpdateConfirm() {
   if (el) el.innerHTML = '';
 }
 
+// ---------- maintenance ----------
+function renderMaintenance() {
+  const view = $('#view-maintenance');
+  if (!state.retention) {
+    view.innerHTML = `<p class="note">Maintenance needs <code>018_appointment_retention.sql</code> applied to this database.</p>`;
+    return;
+  }
+  const r = state.retention;
+  const count = Number(r.appointments) || 0;
+  const plural = (n, word) => `${num.format(n)} ${word}${Number(n) === 1 ? '' : 's'}`;
+
+  view.innerHTML = `
+    <div class="group"><h2>Appointment history</h2>
+      <p class="note">The app keeps ${esc(r.months)} months of appointment history. Anything dated before
+        <strong>${esc(fmtDate(r.cutoff))}</strong> is already hidden from doctors and can be cleared out of the
+        database here. Attendance records, payments and consultations are never touched — this removes the
+        appointment schedule only, so visit history and revenue reporting are unaffected.</p>
+      <div class="tiles">
+        ${tile('Appointments to delete', num.format(count), { cls: count ? 'warn' : '' })}
+        ${tile('Never marked', num.format(r.unmarked), { sub: 'No attendance logged — lost for good' })}
+        ${tile('Empty series cleared', num.format(r.series), { sub: 'Schedules with nothing left' })}
+        ${tile('Oldest on record', r.oldest ? fmtDate(r.oldest) : '—', { sub: `Cutoff ${fmtDate(r.cutoff)}` })}
+      </div>
+      ${
+        count
+          ? `<p class="warn-note">This permanently deletes ${plural(count, 'appointment')} across
+               ${plural(r.doctors, 'doctor')}, including ${plural(r.unmarked, 'appointment')} that nobody ever
+               marked completed, cancelled or no-show. It cannot be undone.</p>
+             <div class="actions">
+               <button class="btn danger" type="button" data-act="purge">Purge appointments before ${esc(fmtDate(r.cutoff))}…</button>
+             </div>
+             <div id="purge-confirm"></div>`
+          : `<p class="hint">Nothing is older than the cutoff, so there is nothing to delete.</p>`
+      }
+    </div>`;
+}
+
+function showPurgeConfirm() {
+  const r = state.retention;
+  $('#purge-confirm').innerHTML = `<div class="confirm">
+    <strong>Delete ${num.format(r.appointments)} appointments permanently?</strong>
+    <p class="changes">Everything before ${esc(fmtDate(r.cutoff))} goes, for every doctor. The
+      ${num.format(r.attendances_kept)} attendance records from that period stay, so visit history and
+      payments are unchanged.</p>
+    <label class="field"><span>Type <code>DELETE</code> to confirm</span>
+      <input id="purge-word" autocomplete="off" spellcheck="false"></label>
+    <button class="btn sm danger" type="button" data-act="purge-yes">Delete permanently</button>
+    <button class="btn sm ghost" type="button" data-act="purge-cancel">Cancel</button>
+  </div>`;
+  $('#purge-word').focus();
+}
+
 // ---------- actions ----------
 async function runAction(btn, fn, successMsg) {
   btn.disabled = true;
   try {
-    await fn();
-    banner(successMsg, 'success');
+    const result = await fn();
+    banner(typeof successMsg === 'function' ? successMsg(result) : successMsg, 'success');
     state.confirmVerify = state.rejecting = null;
     await loadAll();
   } catch (err) {
@@ -719,13 +788,14 @@ async function runAction(btn, fn, successMsg) {
 }
 
 // ---------- routing & render ----------
-const TABS = ['overview', 'users', 'payments', 'settings', 'app-update'];
+const TABS = ['overview', 'users', 'payments', 'settings', 'app-update', 'maintenance'];
 
 function currentTab() {
   const t = location.hash.slice(1);
   if (t === 'payments' && !state.subsEnabled) return 'overview';
   if (t === 'settings' && !state.billing) return 'overview';
   if (t === 'app-update' && !state.appUpdate) return 'overview';
+  if (t === 'maintenance' && !state.retention) return 'overview';
   return TABS.includes(t) ? t : 'overview';
 }
 
@@ -736,6 +806,9 @@ function render() {
   $('a[data-tab="payments"]').hidden = !state.subsEnabled;
   $('a[data-tab="settings"]').hidden = !state.billing;
   $('a[data-tab="app-update"]').hidden = !state.appUpdate;
+  $('a[data-tab="maintenance"]').hidden = !state.retention;
+  // Navigating away disarms a pending purge rather than leaving it primed.
+  if (tab !== 'maintenance' && $('#purge-confirm')) $('#purge-confirm').innerHTML = '';
   $('#user-filter').hidden = !state.subsEnabled;
   renderOverview();
   renderUsers();
@@ -856,6 +929,31 @@ $('#view-settings').addEventListener('click', (e) => {
     );
   }
 });
+$('#view-maintenance').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  switch (btn.dataset.act) {
+    case 'purge':
+      return showPurgeConfirm();
+    case 'purge-cancel':
+      $('#purge-confirm').innerHTML = '';
+      return;
+    case 'purge-yes': {
+      if ($('#purge-word').value.trim().toUpperCase() !== 'DELETE') {
+        return banner('Type DELETE to confirm.');
+      }
+      return runAction(
+        btn,
+        () => api('/api/appointment-retention/purge', { confirm_months: HISTORY_MONTHS }),
+        (res) => `Deleted ${num.format(res.appointments_deleted)} appointments and ${num.format(res.series_deleted)} empty schedules.`
+      );
+    }
+  }
+});
+$('#view-maintenance').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.id === 'purge-word') $('[data-act="purge-yes"]').click();
+});
+
 $('#view-app-update').addEventListener('submit', (e) => {
   e.preventDefault();
   showAppUpdateConfirm();

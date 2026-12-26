@@ -1,10 +1,10 @@
 import React from 'react';
 import { Stack } from 'expo-router';
-import { STACK_HEADER_OPTIONS } from '@/constants/theme';
+import { useStackHeaderOptions } from '@/components/ui/ScreenHeader';
 
 export default function PatientLayout() {
   return (
-    <Stack screenOptions={STACK_HEADER_OPTIONS}>
+    <Stack screenOptions={useStackHeaderOptions()}>
       <Stack.Screen name="[id]/index" options={{ title: 'Loading...' }} />
       <Stack.Screen name="[id]/consultations" options={{ title: 'Loading...' }} />
       <Stack.Screen name="[id]/documents" options={{ title: 'Loading...' }} />

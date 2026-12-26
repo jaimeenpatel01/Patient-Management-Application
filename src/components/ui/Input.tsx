@@ -5,12 +5,11 @@ import {
   Text,
   TouchableOpacity,
   Pressable,
-  StyleSheet,
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 
 interface InputProps extends Omit<TextInputProps, 'style'> {
   label?: string;
@@ -20,6 +19,10 @@ interface InputProps extends Omit<TextInputProps, 'style'> {
   containerStyle?: ViewStyle;
 }
 
+/**
+ * One tall field with its label sitting inside, above the value. The whole box
+ * is the tap target, so the label never competes with the text for the touch.
+ */
 export function Input({
   label,
   error,
@@ -29,6 +32,7 @@ export function Input({
   containerStyle,
   ...props
 }: InputProps) {
+  const { Colors, styles } = useStyles();
   const [isFocused, setIsFocused] = useState(false);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const inputRef = useRef<TextInput>(null);
@@ -38,14 +42,12 @@ export function Input({
 
   return (
     <View style={[styles.container, containerStyle]}>
-      {label && <Text style={styles.label}>{label}</Text>}
-
       <Pressable
         style={[
-          styles.inputWrapper,
-          isMultiline ? { alignItems: 'flex-start' } : undefined,
-          isFocused && styles.inputFocused,
-          error ? styles.inputError : undefined,
+          styles.field,
+          isMultiline ? styles.fieldMultiline : undefined,
+          isFocused && styles.fieldFocused,
+          error ? styles.fieldError : undefined,
         ]}
         onPress={() => inputRef.current?.focus()}
       >
@@ -54,25 +56,27 @@ export function Input({
             name={leftIcon}
             size={20}
             color={isFocused ? Colors.primary : Colors.textTertiary}
-            style={[styles.leftIcon, isMultiline ? { marginTop: Spacing.md + 2 } : undefined]}
+            style={styles.leftIcon}
           />
         )}
 
-        <TextInput
-          ref={inputRef}
-          style={[
-            styles.input,
-            leftIcon ? styles.inputWithLeftIcon : undefined,
-            isPassword ? styles.inputWithRightIcon : undefined,
-            isMultiline ? { textAlignVertical: 'top', minHeight: 100 } : undefined,
-          ]}
-          placeholderTextColor={Colors.textTertiary}
-          onFocus={() => setIsFocused(true)}
-          onBlur={() => setIsFocused(false)}
-          secureTextEntry={isPassword && !isPasswordVisible}
-          autoCapitalize="none"
-          {...props}
-        />
+        <View style={styles.stack}>
+          {label && (
+            <Text style={[styles.label, isFocused && styles.labelFocused]} numberOfLines={1}>
+              {label}
+            </Text>
+          )}
+          <TextInput
+            ref={inputRef}
+            style={[styles.input, isMultiline ? styles.inputMultiline : undefined]}
+            placeholderTextColor={Colors.textTertiary}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
+            secureTextEntry={isPassword && !isPasswordVisible}
+            autoCapitalize="none"
+            {...props}
+          />
+        </View>
 
         {isPassword && (
           <TouchableOpacity
@@ -95,66 +99,70 @@ export function Input({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
-    marginBottom: Spacing.base,
+    marginBottom: Spacing.md,
   },
-  label: {
-    fontSize: Typography.sm,
-    fontWeight: Typography.medium,
-    color: Colors.text,
-    marginBottom: Spacing.sm,
-  },
-  inputWrapper: {
+  field: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: Colors.borderLight,
+    minHeight: 58,
+    paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.border,
     borderRadius: BorderRadius.lg,
-    backgroundColor: Colors.surfaceSecondary,
+    backgroundColor: Colors.surface,
   },
-  inputFocused: {
+  fieldMultiline: {
+    alignItems: 'flex-start',
+  },
+  fieldFocused: {
     borderColor: Colors.borderFocused,
-    backgroundColor: Colors.surface,
-    shadowColor: Colors.primaryFaded,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    elevation: 2,
   },
-  inputError: {
+  fieldError: {
     borderColor: Colors.error,
-    backgroundColor: Colors.surface,
   },
   leftIcon: {
-    marginLeft: Spacing.base,
+    marginRight: Spacing.md,
+  },
+  stack: {
+    flex: 1,
+  },
+  label: {
+    fontSize: Typography.xs,
+    fontWeight: Typography.medium,
+    letterSpacing: 0.3,
+    color: Colors.textTertiary,
+  },
+  labelFocused: {
+    color: Colors.primary,
   },
   input: {
-    flex: 1,
     fontSize: Typography.base,
     color: Colors.text,
-    paddingVertical: Spacing.md + 2,
-    paddingHorizontal: Spacing.base,
-    minHeight: 52,
+    // The field's own padding sets the height; RN's default inner padding would
+    // stack on top of it and push the box past 58.
+    padding: 0,
+    marginTop: Spacing.xs / 2,
   },
-  inputWithLeftIcon: {
-    paddingLeft: Spacing.sm,
-  },
-  inputWithRightIcon: {
-    paddingRight: 44,
+  inputMultiline: {
+    minHeight: 72,
+    textAlignVertical: 'top',
   },
   eyeButton: {
-    position: 'absolute',
-    right: Spacing.base,
+    marginLeft: Spacing.sm,
   },
   error: {
     fontSize: Typography.xs,
     color: Colors.error,
     marginTop: Spacing.xs,
+    marginLeft: Spacing.xs,
   },
   hint: {
     fontSize: Typography.xs,
     color: Colors.textTertiary,
     marginTop: Spacing.xs,
+    marginLeft: Spacing.xs,
   },
-});
+}));

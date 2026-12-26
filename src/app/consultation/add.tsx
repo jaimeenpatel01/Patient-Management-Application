@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Alert, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, Alert, Platform, ActivityIndicator } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { createConsultation, updateConsultation } from '@/services/offline/medicalService.offline';
-import { Colors, Typography, Spacing } from '@/constants/theme';
+import { Typography, Spacing, makeStyles } from '@/constants/theme';
 import { Input } from '@/components/ui/Input';
 import { AppDateTimePicker } from '@/components/ui/DateTimePicker';
 import { Button } from '@/components/ui/Button';
@@ -14,6 +14,7 @@ import { useAlert } from '@/contexts/AlertContext';
 import { toLocalDateString } from '@/lib/formatters';
 
 export default function AddConsultationScreen() {
+  const { Colors, styles } = useStyles();
   const { patientId, id } = useLocalSearchParams<{ patientId: string; id?: string }>();
   const router = useRouter();
   const { showAlert } = useAlert();
@@ -138,8 +139,8 @@ export default function AddConsultationScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
   content: { padding: Spacing.base, paddingBottom: Spacing['4xl'] },
   submitContainer: { marginTop: Spacing.xl },
-});
+}));

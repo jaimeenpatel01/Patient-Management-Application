@@ -2,45 +2,49 @@ import React, { useEffect, useRef } from 'react';
 import {
   Animated,
   PanResponder,
-  StyleSheet,
   Text,
   TouchableOpacity,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useToast } from '@/contexts/ToastContext';
-import { Colors, Spacing, BorderRadius, Typography } from '@/constants/theme';
+import { Spacing, BorderRadius, Typography, makeStyles, makeThemed } from '@/constants/theme';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Toast Configuration
 // ─────────────────────────────────────────────────────────────────────────────
 
-const TOAST_CONFIG: Record<
-  'error' | 'success' | 'warning',
-  {
-    iconColor: string;
-    icon: keyof typeof Ionicons.glyphMap;
-  }
-> = {
-  success: {
-    iconColor: Colors.success,
-    icon: 'checkmark-circle',
-  },
-  error: {
-    iconColor: Colors.error,
-    icon: 'close-circle',
-  },
-  warning: {
-    iconColor: Colors.warning,
-    icon: 'warning',
-  },
+type ToastStyle = {
+  iconColor: string;
+  icon: keyof typeof Ionicons.glyphMap;
 };
+
+const useToastConfig = makeThemed(({ Colors }) => ({
+  TOAST_CONFIG: {
+    success: {
+      iconColor: Colors.success,
+      icon: 'checkmark-circle',
+    },
+    error: {
+      iconColor: Colors.error,
+      icon: 'close-circle',
+    },
+    warning: {
+      iconColor: Colors.warning,
+      icon: 'warning',
+    },
+  } as Record<'error' | 'success' | 'warning', ToastStyle>,
+}));
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Toast Component
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function Toast() {
+  const { styles } = useStyles();
+  const {
+    themed: { TOAST_CONFIG },
+  } = useToastConfig();
   const { toastState, hideToast } = useToast();
   const { visible, message, type, duration, id } = toastState;
   const insets = useSafeAreaInsets();
@@ -214,7 +218,7 @@ export function Toast() {
 // Styles
 // ─────────────────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     position: 'absolute',
     left: 0,
@@ -233,7 +237,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     maxWidth: 320,
     // iOS
-    shadowColor: Colors.text,
+    shadowColor: Colors.shadow,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.14,
     shadowRadius: 16,
@@ -251,4 +255,4 @@ const styles = StyleSheet.create({
     color: Colors.text,
     flexShrink: 1,
   },
-});
+}));

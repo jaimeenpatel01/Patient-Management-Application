@@ -1,5 +1,5 @@
-import React, { useState, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, SectionList, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
+import { View, Text, SectionList, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
 import { useRouter, useFocusEffect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -13,17 +13,27 @@ import {
   topUpSeriesIfNeeded,
 } from '@/services/offline/appointmentService.offline';
 import { createAttendance, getAttendances, deleteAttendance } from '@/services/offline/attendanceService.offline';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
+import { useTabBarMetrics } from '@/hooks/useTabBarMetrics';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { ActionMenu, ActionMenuOption } from '@/components/ui/ActionMenu';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { CancelSeriesDialog } from '@/components/ui/CancelSeriesDialog';
 import { formatTime12Hour, formatRecurrenceSummary, groupItemsByDate, toLocalDateString } from '@/lib/formatters';
+import { HISTORY_MONTHS, segmentDateRange, type AppointmentSegment } from '@/lib/appointmentWindow';
 import type { Appointment } from '@/types';
 
 const PAGE_SIZE = 20;
 
+const SEGMENT_OPTIONS: { label: string; value: AppointmentSegment }[] = [
+  { label: 'Upcoming', value: 'upcoming' },
+  { label: 'Past', value: 'past' },
+];
+
 export default function AppointmentsScreen() {
+  const { Colors, Shadows, styles } = useStyles();
+  const { overlayHeight } = useTabBarMetrics();
   const router = useRouter();
   const { showAlert } = useAlert();
   const { showToast } = useToast();
@@ -39,56 +49,92 @@ export default function AppointmentsScreen() {
   const [activeAppointment, setActiveAppointment] = useState<Appointment | null>(null);
   const [seriesToCancel, setSeriesToCancel] = useState<Appointment | null>(null);
 
+  const [segment, setSegment] = useState<AppointmentSegment>('upcoming');
   const [filterDate, setFilterDate] = useState<Date | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
 
-  const loadAppointments = useCallback(async (pageNumber = 0, refresh = false, targetDate = filterDate) => {
+  // SectionList fires onEndReached as soon as it mounts (an empty list looks
+  // scrolled to the end), so a page-1 fetch must not race the initial page-0
+  // one. Switching segment has to cut in rather than be blocked, so it bumps
+  // the request id instead and the superseded response is dropped on arrival.
+  const isFetchingRef = useRef(false);
+  const requestIdRef = useRef(0);
+
+  const loadAppointments = useCallback(async (
+    pageNumber = 0,
+    refresh = false,
+    targetDate = filterDate,
+    targetSegment = segment,
+  ) => {
+    if (pageNumber > 0 && isFetchingRef.current) return;
+
+    const requestId = ++requestIdRef.current;
+    isFetchingRef.current = true;
     if (pageNumber > 0) setIsLoadingMore(true);
 
-    const formattedDate = targetDate ? toLocalDateString(targetDate) : undefined;
-    const { data } = await getAppointments({ date: formattedDate }, pageNumber, PAGE_SIZE);
+    // A picked date pins the list to that one day; otherwise the segment
+    // decides which side of today the list reads.
+    const filters = targetDate
+      ? { date: toLocalDateString(targetDate) }
+      : segmentDateRange(targetSegment, new Date());
 
-    if (refresh || pageNumber === 0) {
-      setAppointments(data || []);
-    } else {
-      setAppointments((prev) => [...prev, ...(data || [])]);
+    try {
+      const { data } = await getAppointments(filters, pageNumber, PAGE_SIZE);
+      if (requestId !== requestIdRef.current) return;
+
+      if (refresh || pageNumber === 0) {
+        setAppointments(data || []);
+      } else {
+        setAppointments((prev) => [...prev, ...(data || [])]);
+      }
+
+      setHasMore((data?.length || 0) >= PAGE_SIZE);
+      setPage(pageNumber);
+    } finally {
+      setIsLoadingMore(false);
+      if (requestId === requestIdRef.current) isFetchingRef.current = false;
     }
-
-    setHasMore((data?.length || 0) >= PAGE_SIZE);
-    setPage(pageNumber);
-    setIsLoadingMore(false);
-  }, [filterDate]);
+  }, [filterDate, segment]);
 
   useFocusEffect(
     useCallback(() => {
       topUpSeriesIfNeeded().finally(() => {
-        loadAppointments(0, true, filterDate).finally(() => setIsLoading(false));
+        loadAppointments(0, true).finally(() => setIsLoading(false));
       });
-    }, [loadAppointments, filterDate])
+    }, [loadAppointments])
   );
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
-    await loadAppointments(0, true, filterDate);
+    await loadAppointments(0, true);
     setIsRefreshing(false);
   };
 
   const handleLoadMore = () => {
     if (hasMore && !isLoadingMore && !isRefreshing && !isLoading) {
-      loadAppointments(page + 1, false, filterDate);
+      loadAppointments(page + 1);
     }
+  };
+
+  const handleSegmentChange = (value: AppointmentSegment) => {
+    if (value === segment) return;
+    setSegment(value);
+    setAppointments([]);
+    setIsLoading(true);
   };
 
   const handleDateChange = (event: any, selectedDate?: Date) => {
     setShowDatePicker(false);
     if (event.type === 'set' && selectedDate) {
       setFilterDate(selectedDate);
+      setAppointments([]);
       setIsLoading(true);
     }
   };
 
   const clearDateFilter = () => {
     setFilterDate(null);
+    setAppointments([]);
     setIsLoading(true);
   };
 
@@ -107,7 +153,7 @@ export default function AppointmentsScreen() {
       }
     }
 
-    loadAppointments(0, true, filterDate);
+    loadAppointments(0, true);
   };
 
   /** Reverts a completed appointment to scheduled and removes the attendance logged when it was completed. */
@@ -130,7 +176,7 @@ export default function AppointmentsScreen() {
       showToast('Appointment set back to scheduled. Check Attendance for a leftover entry.', 'warning');
     }
 
-    loadAppointments(0, true, filterDate);
+    loadAppointments(0, true);
   };
 
   const handleDelete = (id: string) => {
@@ -141,7 +187,7 @@ export default function AppointmentsScreen() {
         style: 'destructive',
         onPress: async () => {
           await deleteAppointment(id);
-          loadAppointments(0, true, filterDate);
+          loadAppointments(0, true);
         },
       },
     ]);
@@ -155,18 +201,24 @@ export default function AppointmentsScreen() {
     if (error) {
       showToast('Could not cancel the schedule. Please try again.', 'error');
     }
-    loadAppointments(0, true, filterDate);
+    loadAppointments(0, true);
   };
 
+  // Past days read newest-first, so yesterday is at the top rather than the
+  // oldest appointment on record. A pinned date is a single day either way.
   const sections = useMemo(
-    () => groupItemsByDate(appointments, (a) => a.appointment_date, 'asc'),
-    [appointments]
+    () => groupItemsByDate(
+      appointments,
+      (a) => a.appointment_date,
+      !filterDate && segment === 'past' ? 'desc' : 'asc'
+    ),
+    [appointments, filterDate, segment]
   );
 
-  const renderHeader = () => {
-    if (!filterDate) return null;
-    return (
-      <View style={styles.activeFilterContainer}>
+  /** The segment switch, or — while a date is pinned — the chip that clears it. */
+  const renderListControls = () => (
+    <View style={styles.controlsContainer}>
+      {filterDate ? (
         <View style={styles.activeFilterChip}>
           <Ionicons name="calendar" size={16} color={Colors.primary} style={{ marginRight: 6 }} />
           <Text style={styles.activeFilterText}>{filterDate.toLocaleDateString()}</Text>
@@ -174,50 +226,49 @@ export default function AppointmentsScreen() {
             <Ionicons name="close-circle" size={20} color={Colors.textSecondary} />
           </TouchableOpacity>
         </View>
-      </View>
-    );
-  };
+      ) : (
+        <SegmentedControl options={SEGMENT_OPTIONS} value={segment} onChange={handleSegmentChange} />
+      )}
+    </View>
+  );
 
   const renderCard = useCallback(({ item }: { item: Appointment }) => {
     const isRecurring = item.series && item.series.frequency !== 'one_off';
     return (
-      <View style={[styles.card, Shadows.md]}>
-        <View style={styles.cardAccent} />
-        <View style={styles.cardContent}>
-          <View style={styles.cardHeader}>
-            <View style={styles.patientInfo}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>
-                  {item.patient?.full_name?.charAt(0).toUpperCase() || '?'}
-                </Text>
-              </View>
-              <View>
-                <Text style={styles.patientName}>{item.patient?.full_name || 'Unknown Patient'}</Text>
-                <View style={styles.dateTimeRow}>
-                  <Ionicons name="time-outline" size={14} color={Colors.textSecondary} />
-                  <Text style={styles.dateTimeText}>{formatTime12Hour(item.appointment_time)}</Text>
-                  {isRecurring && (
-                    <Ionicons name="repeat" size={14} color={Colors.primary} style={{ marginLeft: Spacing.sm }} />
-                  )}
-                </View>
-              </View>
+      <View style={[Shadows.md, styles.card]}>
+        <View style={styles.cardHeader}>
+          <View style={styles.patientInfo}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>
+                {item.patient?.full_name?.charAt(0).toUpperCase() || '?'}
+              </Text>
             </View>
-            <View style={styles.actionsContainer}>
-              <StatusBadge status={item.status} />
-              <TouchableOpacity onPress={() => setActiveAppointment(item)} style={styles.actionBtn}>
-                <Ionicons name="ellipsis-vertical" size={20} color={Colors.textSecondary} />
-              </TouchableOpacity>
+            <View>
+              <Text style={styles.patientName}>{item.patient?.full_name || 'Unknown Patient'}</Text>
+              <View style={styles.dateTimeRow}>
+                <Ionicons name="time-outline" size={14} color={Colors.textSecondary} />
+                <Text style={styles.dateTimeText}>{formatTime12Hour(item.appointment_time)}</Text>
+                {isRecurring && (
+                  <Ionicons name="repeat" size={14} color={Colors.primary} style={{ marginLeft: Spacing.sm }} />
+                )}
+              </View>
             </View>
           </View>
-          {item.notes ? (
-            <View style={styles.notesContainer}>
-              <Text style={styles.notesText} numberOfLines={2}>{item.notes}</Text>
-            </View>
-          ) : null}
+          <View style={styles.actionsContainer}>
+            <StatusBadge status={item.status} />
+            <TouchableOpacity onPress={() => setActiveAppointment(item)} style={styles.actionBtn}>
+              <Ionicons name="ellipsis-vertical" size={20} color={Colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
         </View>
+        {item.notes ? (
+          <View style={styles.notesContainer}>
+            <Text style={styles.notesText} numberOfLines={2}>{item.notes}</Text>
+          </View>
+        ) : null}
       </View>
     );
-  }, []);
+  }, [styles, Colors, Shadows]);
 
   const actionOptions = useMemo((): ActionMenuOption[] => {
     if (!activeAppointment) return [];
@@ -333,21 +384,35 @@ export default function AppointmentsScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeAppointment]);
 
-  if (isLoading && !isRefreshing) {
-    return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={Colors.primary} />
-      </View>
-    );
-  }
+  const emptyState: React.ComponentProps<typeof EmptyState> = filterDate
+    ? {
+        icon: 'calendar-outline',
+        title: 'No Appointments',
+        subtitle: 'No appointments scheduled for this date.',
+        actionLabel: 'Clear Filter',
+        onAction: clearDateFilter,
+      }
+    : segment === 'past'
+      ? {
+          icon: 'time-outline',
+          title: 'No Past Appointments',
+          subtitle: `Appointments from the last ${HISTORY_MONTHS} months will appear here.`,
+        }
+      : {
+          icon: 'calendar-outline',
+          title: 'No Upcoming Appointments',
+          subtitle: 'Schedule a patient appointment to see it here.',
+          actionLabel: 'New Appointment',
+          onAction: () => router.push('/appointment/add' as any),
+        };
 
   return (
     <View style={styles.container}>
       <Tabs.Screen
         options={{
           headerRight: () => (
-            <TouchableOpacity onPress={() => setShowDatePicker(true)} style={{ marginRight: Spacing.base, padding: Spacing.xs }}>
-              <Ionicons name="calendar-outline" size={24} color={Colors.primary} />
+            <TouchableOpacity onPress={() => setShowDatePicker(true)} style={{ padding: Spacing.xs }}>
+              <Ionicons name="calendar-outline" size={24} color={Colors.textInverse} />
             </TouchableOpacity>
           ),
         }}
@@ -362,11 +427,12 @@ export default function AppointmentsScreen() {
         />
       )}
 
+      {renderListControls()}
+
       <SectionList
         sections={sections}
         keyExtractor={(item) => item.id}
         renderItem={renderCard}
-        ListHeaderComponent={renderHeader}
         renderSectionHeader={({ section: { title } }) => (
           <View style={styles.sectionHeaderContainer}>
             <Ionicons name="calendar" size={16} color={Colors.textTertiary} style={styles.sectionHeaderIcon} />
@@ -374,8 +440,8 @@ export default function AppointmentsScreen() {
             <View style={styles.sectionHeaderLine} />
           </View>
         )}
-        contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} />}
+        contentContainerStyle={[styles.listContent, { paddingBottom: overlayHeight }]}
+        refreshControl={<RefreshControl progressBackgroundColor={Colors.surface} refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} />}
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.5}
         ListFooterComponent={
@@ -383,16 +449,20 @@ export default function AppointmentsScreen() {
             <View style={{ padding: Spacing.md }}>
               <ActivityIndicator size="small" color={Colors.primary} />
             </View>
+          ) : segment === 'past' && !filterDate && !hasMore && appointments.length > 0 ? (
+            <Text style={styles.historyNote}>
+              Appointment history is kept for {HISTORY_MONTHS} months.
+            </Text>
           ) : null
         }
         ListEmptyComponent={
-          <EmptyState
-            icon="calendar-outline"
-            title="No Appointments"
-            subtitle={filterDate ? 'No appointments scheduled for this date.' : 'Schedule a patient appointment to see it here.'}
-            actionLabel={filterDate ? 'Clear Filter' : 'New Appointment'}
-            onAction={filterDate ? clearDateFilter : () => router.push('/appointment/add' as any)}
-          />
+          isLoading && !isRefreshing ? (
+            <View style={styles.listLoading}>
+              <ActivityIndicator size="large" color={Colors.primary} />
+            </View>
+          ) : (
+            <EmptyState {...emptyState} />
+          )
         }
       />
 
@@ -415,23 +485,30 @@ export default function AppointmentsScreen() {
         onConfirm={handleConfirmCancelSeries}
       />
 
-      <TouchableOpacity style={styles.fab} onPress={() => router.push('/appointment/add' as any)} activeOpacity={0.8}>
+      <TouchableOpacity style={[styles.fab, { bottom: overlayHeight }]} onPress={() => router.push('/appointment/add' as any)} activeOpacity={0.8}>
         <Ionicons name="add" size={28} color={Colors.textInverse} />
       </TouchableOpacity>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
-  centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  listContent: { padding: Spacing.base, paddingBottom: Spacing['6xl'], paddingTop: Spacing.md },
+  listLoading: { paddingVertical: Spacing['4xl'], alignItems: 'center' },
+  historyNote: {
+    paddingVertical: Spacing.lg,
+    textAlign: 'center',
+    fontSize: Typography.sm,
+    color: Colors.textTertiary,
+  },
+  listContent: { padding: Spacing.base, paddingBottom: Spacing['6xl'], paddingTop: 0 },
 
-  activeFilterContainer: {
-    marginBottom: Spacing.sm,
-    flexDirection: 'row',
+  controlsContainer: {
+    paddingHorizontal: Spacing.base,
+    paddingTop: Spacing.md,
   },
   activeFilterChip: {
+    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.primaryFaded,
@@ -478,16 +555,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceElevated,
     borderRadius: BorderRadius.xl,
     marginBottom: Spacing.md,
-    flexDirection: 'row',
     overflow: 'hidden',
-    borderWidth: 0,
-  },
-  cardAccent: {
-    width: 6,
-    backgroundColor: Colors.primary,
-  },
-  cardContent: {
-    flex: 1,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
     padding: Spacing.base,
   },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
@@ -506,7 +576,7 @@ const styles = StyleSheet.create({
   notesText: { fontSize: Typography.sm, color: Colors.textSecondary, fontStyle: 'italic' },
   fab: {
     position: 'absolute', bottom: Spacing.xl, right: Spacing.lg,
-    width: 56, height: 56, borderRadius: 28, backgroundColor: Colors.primary,
+    width: 56, height: 56, borderRadius: 28, backgroundColor: Colors.primaryFill,
     justifyContent: 'center', alignItems: 'center', ...Shadows.xl,
   },
-});
+}));
