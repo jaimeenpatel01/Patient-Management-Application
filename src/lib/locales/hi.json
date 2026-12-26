@@ -77,7 +77,9 @@
     "dark": "डार्क",
     "darkDescription": "हमेशा डार्क थीम का उपयोग करें",
     "system": "सिस्टम",
-    "systemDescription": "आपके डिवाइस की सेटिंग के अनुसार"
+    "systemDescription": "आपके डिवाइस की सेटिंग के अनुसार",
+    "switchToLight": "लाइट थीम पर जाएँ",
+    "switchToDark": "डार्क थीम पर जाएँ"
   },
   "common": {
     "back": "वापस"

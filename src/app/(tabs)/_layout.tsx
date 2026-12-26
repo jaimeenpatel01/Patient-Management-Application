@@ -11,6 +11,7 @@ import { Spacing, makeStyles } from '@/constants/theme';
 import { withAlpha } from '@/lib/colorUtils';
 import { useTabBarMetrics } from '@/hooks/useTabBarMetrics';
 import { ProfileMenuButton } from '@/components/ui/ProfileMenu';
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -93,7 +94,14 @@ export default function TabLayout() {
         name="index"
         options={{
           ...tabOptions('dashboard', 'grid-outline', 'grid'),
-          headerRight: () => <ProfileMenuButton />,
+          // The kebab stays rightmost: ProfileMenu's pop-out arrow is positioned
+          // from the screen edge and assumes its trigger is the last item.
+          headerRight: () => (
+            <>
+              <ThemeToggleButton />
+              <ProfileMenuButton />
+            </>
+          ),
         }}
       />
       <Tabs.Screen name="patients" options={tabOptions('patients', 'people-outline', 'people')} />
