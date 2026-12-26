@@ -144,11 +144,11 @@ export default function PatientPaymentsScreen() {
 
 const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.background },
   listContent: { padding: Spacing.base, paddingBottom: Spacing['6xl'] },
   paymentCard: {
     backgroundColor: Colors.surface, borderRadius: BorderRadius.md, padding: Spacing.base,
-    borderWidth: 1, borderColor: Colors.border, marginBottom: Spacing.md, ...Shadows.sm
+    marginBottom: Spacing.md, ...Shadows.sm, borderWidth: 1, borderColor: Colors.border
   },
   paymentHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   patientInfo: { flex: 1, marginRight: Spacing.md },

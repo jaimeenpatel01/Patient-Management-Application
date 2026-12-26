@@ -96,7 +96,7 @@ export default function PatientsScreen() {
 
   const renderPatientCard = useCallback(({ item }: { item: Patient }) => (
     <TouchableOpacity
-      style={[styles.patientCard, Shadows.md]}
+      style={[Shadows.md, styles.patientCard]}
       onPress={() => router.push(`/patient/${item.id}` as any)}
       activeOpacity={0.7}
     >

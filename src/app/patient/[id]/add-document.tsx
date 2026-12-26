@@ -217,7 +217,7 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
   uploadBtnText: { fontSize: Typography.sm, fontWeight: Typography.medium, color: Colors.textSecondary },
   selectedFileCard: {
     backgroundColor: Colors.surface, borderRadius: BorderRadius.lg, padding: Spacing.base,
-    borderWidth: 1, borderColor: Colors.border, ...Shadows.sm,
+    ...Shadows.sm, borderWidth: 1, borderColor: Colors.border,
   },
   selectedFileHeader: { flexDirection: 'row', alignItems: 'center' },
   selectedFileInfo: { flex: 1, marginLeft: Spacing.md },

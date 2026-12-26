@@ -186,7 +186,7 @@ export default function ConsultationDetailScreen() {
             </View>
           ) : (
             diagnoses.map(d => (
-              <View key={d.id} style={[styles.itemCard, Shadows.sm]}>
+              <View key={d.id} style={[Shadows.sm, styles.itemCard]}>
                 <View style={styles.itemHeader}>
                   <Ionicons name="bandage" size={20} color={Colors.error} style={{ marginRight: Spacing.sm }} />
                   <Text style={styles.itemTitle}>{d.title}</Text>
@@ -209,7 +209,7 @@ export default function ConsultationDetailScreen() {
             </View>
           ) : (
             treatments.map(t => (
-              <View key={t.id} style={[styles.itemCard, Shadows.sm]}>
+              <View key={t.id} style={[Shadows.sm, styles.itemCard]}>
                 <View style={styles.itemHeader}>
                   <Ionicons name="flask" size={20} color={Colors.primary} style={{ marginRight: Spacing.sm }} />
                   <Text style={styles.itemTitle}>{t.name}</Text>
@@ -276,7 +276,7 @@ export default function ConsultationDetailScreen() {
 const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
   content: { padding: Spacing.base, paddingBottom: Spacing['4xl'] },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.background },
   errorText: { fontSize: Typography.base, color: Colors.error },
   section: { marginBottom: Spacing.xl },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm },

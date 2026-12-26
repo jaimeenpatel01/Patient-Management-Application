@@ -250,7 +250,7 @@ export default function AttendanceScreen() {
           <View style={styles.railDot} />
         </View>
 
-        <View style={[styles.card, Shadows.md]}>
+        <View style={[Shadows.md, styles.card]}>
           <View style={styles.cardHeader}>
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>{name ? getInitials(name) : '?'}</Text>
@@ -371,7 +371,7 @@ export default function AttendanceScreen() {
 
 const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
-  centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.background },
   listContent: { paddingHorizontal: Spacing.base, paddingTop: Spacing.sm, paddingBottom: Spacing['6xl'] },
   
   activeFilterContainer: {

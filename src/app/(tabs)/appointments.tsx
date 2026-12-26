@@ -235,7 +235,7 @@ export default function AppointmentsScreen() {
   const renderCard = useCallback(({ item }: { item: Appointment }) => {
     const isRecurring = item.series && item.series.frequency !== 'one_off';
     return (
-      <View style={[styles.card, Shadows.md]}>
+      <View style={[Shadows.md, styles.card]}>
         <View style={styles.cardHeader}>
           <View style={styles.patientInfo}>
             <View style={styles.avatar}>

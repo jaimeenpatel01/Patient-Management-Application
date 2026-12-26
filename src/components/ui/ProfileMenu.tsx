@@ -77,9 +77,10 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     right: MENU_RIGHT,
     backgroundColor: Colors.surface,
     borderRadius: BorderRadius.md,
+    ...Shadows.lg,
+    // After the spread — `Shadows` declares the border props in both themes.
     borderWidth: 1,
     borderColor: Colors.borderLight,
-    ...Shadows.lg,
   },
   // Rotated square peeking out of the top edge, pointing at the kebab icon.
   arrow: {

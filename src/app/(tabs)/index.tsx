@@ -172,7 +172,7 @@ export default function DashboardScreen() {
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>{t('dashboard.paymentSummary')}</Text>
         </View>
-        <View style={[styles.monthlyCard, Shadows.md]}>
+        <View style={[Shadows.md, styles.monthlyCard]}>
           <View style={styles.monthlyRow}>
             <Text style={styles.monthlyLabel}>{t('dashboard.totalEarnings')}</Text>
             <Text style={[styles.monthlyValue, { color: Colors.success }]}>₹{stats?.['monthly'].payment.revenue ?? 0}</Text>
@@ -227,9 +227,10 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
+    ...Shadows.sm,
+    // After the spread — `Shadows` declares the border props in both themes.
     borderWidth: 2,
     borderColor: Colors.surface,
-    ...Shadows.sm,
   },
   avatarImage: {
     width: 52,

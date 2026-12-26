@@ -72,6 +72,13 @@ export default function TabLayout() {
         },
         tabBarBackground: () => (
           <BlurView
+            // Remounted per scheme on purpose. The native BlurView captures the
+            // window background ONCE, as it attaches, and uses it to clear each
+            // blurred frame; ThemeProvider replaces that window background on
+            // every theme change (expo-system-ui calls
+            // `decorView.setBackgroundColor`). Reusing the view would leave the
+            // dock clearing to the previous theme's colour.
+            key={isDark ? 'dark' : 'light'}
             tint={isDark ? 'dark' : 'light'}
             intensity={isDark ? 55 : 68}
             experimentalBlurMethod="dimezisBlurView"
@@ -130,11 +137,13 @@ const useStyles = makeStyles(({ Colors, Shadows, isDark }) => ({
     end: '8%',
     backgroundColor: 'transparent',
     overflow: 'hidden',
+    ...Shadows.lg,
+    // After the spread: `Shadows` declares `borderWidth`/`borderColor` in both
+    // themes, so a border set before it would be overwritten.
     borderWidth: 1,
     borderColor: Colors.border,
     // A brighter top edge reads as light catching the rim of the glass.
     borderTopColor: withAlpha(Colors.textInverse, isDark ? 0.22 : 0.55),
-    ...Shadows.lg,
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: isDark ? 1 : 0.18,
     paddingHorizontal: Spacing.sm,

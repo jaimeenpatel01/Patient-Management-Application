@@ -38,9 +38,10 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     paddingHorizontal: Spacing.xl,
     alignItems: 'center',
     width: 260,
+    ...Shadows.xl,
+    // After the spread — `Shadows` declares the border props in both themes.
     borderWidth: 1,
     borderColor: Colors.borderLight,
-    ...Shadows.xl,
   },
   title: {
     fontSize: Typography.lg,

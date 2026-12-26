@@ -75,6 +75,18 @@ export function ScreenHeader({ title, onBack, right }: ScreenHeaderProps) {
  *
  * Memoised because react-navigation recomputes every screen's options when the
  * `screenOptions` identity changes, which shows up as header flicker.
+ *
+ * `slide_from_right` is a correctness choice, not a taste one. react-native-
+ * screens' DEFAULT stack animation on Android below API 33 is a cross-dissolve:
+ * `rns_default_enter_in` fades the arriving screen 0 → 1 while
+ * `rns_default_enter_out` only fades the leaving one 1 → **0.4** and scales it
+ * to 1.15. Both screens are therefore composited on top of each other for the
+ * whole 200 ms. On the light palette that reads as a soft zoom, because
+ * near-white over near-white is invisible; on the dark palette the outgoing
+ * screen's text stays plainly legible through the new one, which is the
+ * "ghosting" this replaces. The slide animations are pure translates with no
+ * alpha, so a screen is only ever drawn over an opaque neighbour. On iOS
+ * react-native-screens maps `slide_from_right` to the native UIKit push.
  */
 export function useStackHeaderOptions() {
   const { Colors } = useTheme();
@@ -88,6 +100,7 @@ export function useStackHeaderOptions() {
           right={options.headerRight?.({ tintColor: Colors.textInverse, canGoBack: !!back })}
         />
       ),
+      animation: 'slide_from_right' as const,
       contentStyle: { backgroundColor: Colors.background },
     }),
     [Colors]

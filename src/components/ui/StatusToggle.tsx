@@ -2,9 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, Text, View } from 'react-native';
 import { Typography, makeStyles } from '@/constants/theme';
 
-const TRACK_WIDTH = 40;
-const TRACK_HEIGHT = 24;
-const THUMB_SIZE = 20;
+const TRACK_WIDTH = 34;
+const TRACK_HEIGHT = 20;
+const THUMB_SIZE = 16;
 const THUMB_INSET = 2;
 const THUMB_TRAVEL = TRACK_WIDTH - THUMB_SIZE - THUMB_INSET * 2;
 

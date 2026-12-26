@@ -23,11 +23,26 @@ export type ShadowSet = ReturnType<typeof makeShadows>;
  * a hairline border. Because every consumer either spreads `...Shadows.x` into a
  * style object or passes it as a style-array element, that border reaches all ~70
  * call sites without touching any of them.
+ *
+ * BOTH sets must declare `borderWidth` and `borderColor`, even though the light
+ * one draws no edge. A theme switch may only ever change a style property's
+ * VALUE — never add or remove the property itself.
+ *
+ * Removing it corrupts Android rendering. `overflow: 'hidden'` makes
+ * ReactViewGroup.dispatchDraw clip every child to the padding box, and
+ * BackgroundStyleApplicator derives that box by insetting the bounds by the
+ * view's BorderInsets. The `borderWidth` prop group is declared
+ * `defaultFloat = Float.NaN`, so when the property disappears from the style the
+ * diff sends null and the view manager writes NaN — not 0 — into those insets.
+ * The padding box becomes NaN on every edge, `canvas.clipPath` with a NaN path
+ * clips away the entire subtree, and the card is left drawing its background and
+ * nothing else. The view never recomputes, so it stays empty until the app is
+ * reloaded. Only dark → light hit it, because only that direction drops the key.
  */
 function makeShadows(colors: ColorPalette, isDark: boolean) {
   const edge = isDark
     ? { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border }
-    : null;
+    : { borderWidth: 0, borderColor: 'transparent' };
 
   const level = (height: number, radius: number, elevation: number) => ({
     shadowColor: colors.shadow,
@@ -69,7 +84,11 @@ const darkTheme: Theme = {
   isDark: true,
 };
 
-/** The two theme objects are stable module singletons, so they work as cache keys. */
+/**
+ * The two theme objects are stable module singletons — one per scheme, built
+ * once. They are what the style factories below are handed, so a factory's
+ * output can be cached per scheme rather than per render.
+ */
 export const themes: Record<ColorScheme, Theme> = { light: lightTheme, dark: darkTheme };
 
 // ─── Appearance override ──────────────────────────────────────────────────────
@@ -183,21 +202,26 @@ export function useTheme(): ThemeContextValue {
  * for inline JSX props (`placeholderTextColor`, icon `color`, …) — one hook call
  * covers both.
  *
- * The cache lives outside React and is keyed on the theme object, so each factory
- * runs at most once per theme for the life of the process. That matters for
+ * The cache lives outside React and is keyed on the SCHEME, not on whatever
+ * `useTheme()` happens to return. The context value is `{ ...themes[scheme],
+ * mode, setMode, isThemeReady }`, i.e. a fresh object each time any of those
+ * change — keying on it meant every factory re-ran and handed back a new
+ * `styles` identity, invalidating the dep arrays that this module tells callers
+ * are safe to rely on. Keyed on the scheme, each factory runs at most twice for
+ * the life of the process and `styles` is genuinely stable. That matters for
  * styles used inside `renderItem` of a long list.
  */
 export function makeStyles<T extends StyleSheet.NamedStyles<T>>(
   factory: (theme: Theme) => T & StyleSheet.NamedStyles<T>
 ): () => Theme & { styles: T } {
-  const cache = new Map<Theme, T>();
+  const cache = new Map<ColorScheme, T>();
 
   return function useStyles() {
     const theme = useTheme();
-    let styles = cache.get(theme);
+    let styles = cache.get(theme.scheme);
     if (!styles) {
-      styles = StyleSheet.create(factory(theme));
-      cache.set(theme, styles);
+      styles = StyleSheet.create(factory(themes[theme.scheme]));
+      cache.set(theme.scheme, styles);
     }
     return { ...theme, styles };
   };
@@ -208,14 +232,14 @@ export function makeStyles<T extends StyleSheet.NamedStyles<T>>(
  * nested `Record` maps like Button's variant table or StatusBadge's status table.
  */
 export function makeThemed<T>(factory: (theme: Theme) => T): () => Theme & { themed: T } {
-  const cache = new Map<Theme, T>();
+  const cache = new Map<ColorScheme, T>();
 
   return function useThemed() {
     const theme = useTheme();
-    let themed = cache.get(theme);
+    let themed = cache.get(theme.scheme);
     if (!themed) {
-      themed = factory(theme);
-      cache.set(theme, themed);
+      themed = factory(themes[theme.scheme]);
+      cache.set(theme.scheme, themed);
     }
     return { ...theme, themed };
   };

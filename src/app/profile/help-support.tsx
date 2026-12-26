@@ -9,6 +9,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { SUPPORT_EMAIL } from '@/constants/options';
+import { useOnboarding } from '@/contexts/OnboardingContext';
 
 // ─── FAQ Data ─────────────────────────────────────────────────────────────────
 
@@ -77,6 +78,9 @@ const FAQ_ITEMS = [
 
 export default function HelpSupportScreen() {
   const { Colors, Shadows, styles } = useStyles();
+  // Clearing the flag is enough: the redirect gate in the root layout sees
+  // the tour as unseen again and pushes it.
+  const { replay } = useOnboarding();
   return (
     <View style={{ flex: 1, backgroundColor: Colors.background }}>
       <ScrollView
@@ -107,6 +111,13 @@ export default function HelpSupportScreen() {
                   `mailto:${SUPPORT_EMAIL}?subject=PhysioDesk%20Bug%20Report&body=Please%20describe%20the%20issue%20below%3A%0A%0A`
                 )
               }
+            />
+            <View style={styles.divider} />
+            <MenuItem
+              icon="sparkles-outline"
+              label="Replay the Tour"
+              subtitle="See what PhysioDesk can do, again"
+              onPress={replay}
             />
           </View>
         </View>

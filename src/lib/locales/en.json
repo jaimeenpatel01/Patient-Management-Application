@@ -84,5 +84,89 @@
   },
   "profileMenu": {
     "open": "Open profile menu"
+  },
+  "onboarding": {
+    "skip": "Skip",
+    "next": "Next",
+    "getStarted": "Get started",
+    "step": "{{current}} / {{total}}",
+    "welcome": {
+      "headline": "Your whole clinic,\nin one app.",
+      "body": "Patients, consultations, documents, courses, payments and GST invoices. Here is a quick tour — including the parts you will not spot from the home screen."
+    },
+    "documents": {
+      "eyebrow": "DOCUMENTS",
+      "headline": "X-rays and reports,\non the file.",
+      "body": "Upload MRIs, prescriptions, progress photos and exercise sheets straight onto the patient. Stored privately, opened through a secure link."
+    },
+    "summary": {
+      "eyebrow": "PATIENT SUMMARY",
+      "headline": "A full history,\nin one tap.",
+      "body": "Details, every visit and every payment, generated as a PDF you can print or hand to a referring doctor."
+    },
+    "payments": {
+      "eyebrow": "PAYMENTS & INVOICES",
+      "headline": "Record it.\nInvoice it.",
+      "body": "Cash or UPI; paid, pending or partial. Then a GST invoice on your clinic letterhead, ready to share as a PDF."
+    },
+    "reports": {
+      "eyebrow": "REPORTS",
+      "headline": "See how the\npractice is doing.",
+      "body": "Six months of revenue, new against returning patients, sessions per patient, your busiest patients and your most common diagnoses."
+    },
+    "data": {
+      "eyebrow": "YOUR DATA",
+      "headline": "Works offline.\nLeaves when you ask.",
+      "body": "Record home visits with no signal and everything syncs when you are back. Export patients, payments or attendance whenever you like."
+    },
+    "settings": {
+      "eyebrow": "SET UP ONCE",
+      "headline": "Make it yours,\nthen forget it.",
+      "body": "Your clinic details and GSTIN feed every invoice. Theme, language, profile and password all sit in one place."
+    },
+    "hero": {
+      "tagline": "PHYSIO CLINIC MANAGEMENT",
+      "docTitle": "Documents",
+      "docCount": "6 FILES",
+      "docMri": "MRI",
+      "docPrescription": "Prescription",
+      "docPhoto": "Progress photo",
+      "docMore": "Plus x-rays, reports, exercise sheets and anything else.",
+      "sumTitle": "PATIENT SUMMARY",
+      "sumMeta": "34 years · Male · Home visit",
+      "sumBasic": "BASIC INFORMATION",
+      "sumAttendance": "ATTENDANCE HISTORY (24)",
+      "sumPayments": "PAYMENT HISTORY (8)",
+      "share": "Share PDF",
+      "payAmount": "₹1,200 received",
+      "payMeta": "Rakesh Kumar · UPI · Today",
+      "paid": "PAID",
+      "payLink": "ONE TAP AWAY",
+      "payInvoice": "TAX INVOICE",
+      "payItem": "Physiotherapy · 4 sessions",
+      "repTitle": "Revenue trend",
+      "repRange": "Last 6 months",
+      "repChartLabel": "Paid revenue for the last six months, rising to ₹58.4k this month",
+      "repNew": "New patients",
+      "repReturning": "Returning",
+      "repPatients": "9 patients",
+      "dataOffline": "Working offline",
+      "dataPending": "3 changes waiting to sync",
+      "dataQueued": "QUEUED",
+      "dataAttendance": "Attendance",
+      "dataPayment": "Payment",
+      "dataPatient": "New patient",
+      "dataSynced": "Syncs by itself the moment you are back online.",
+      "dataExport": "Export as CSV or PDF",
+      "dataExportSub": "Patients, payments or attendance",
+      "setClinic": "Clinic & GSTIN",
+      "setAppearance": "Appearance",
+      "setLanguage": "Language",
+      "setProfile": "Profile & photo",
+      "setPassword": "Change password",
+      "setHelp": "Help & support",
+      "setAbout": "About & version",
+      "setDelete": "Delete account"
+    }
   }
 }

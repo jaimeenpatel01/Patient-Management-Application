@@ -162,7 +162,7 @@ export default function CompleteProfileScreen() {
           {/* Avatar Upload Section */}
           <View style={styles.avatarSection}>
             <TouchableOpacity
-              style={[styles.avatarContainer, Shadows.sm]}
+              style={[Shadows.sm, styles.avatarContainer]}
               onPress={handleAvatarUpload}
               activeOpacity={0.8}
             >

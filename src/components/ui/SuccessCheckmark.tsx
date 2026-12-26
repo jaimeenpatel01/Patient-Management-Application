@@ -40,9 +40,10 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: Spacing.lg,
+    ...Shadows.sm,
+    // After the spread — `Shadows` declares the border props in both themes.
     borderWidth: 4,
     borderColor: Colors.successBorder,
-    ...Shadows.sm,
   },
   icon: {
     marginTop: 2, // optical alignment
