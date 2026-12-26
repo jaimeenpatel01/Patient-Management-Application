@@ -40,7 +40,14 @@ export function ProfileMenuButton() {
         <Ionicons name="ellipsis-vertical" size={TRIGGER_ICON_SIZE} color={Colors.textInverse} />
       </TouchableOpacity>
 
-      <Modal visible={visible} transparent statusBarTranslucent animationType="fade" onRequestClose={close}>
+      <Modal
+        visible={visible}
+        transparent
+        statusBarTranslucent
+        navigationBarTranslucent
+        animationType="fade"
+        onRequestClose={close}
+      >
         <TouchableWithoutFeedback onPress={close}>
           <View style={styles.overlay}>
             <View style={[styles.menu, { top: insets.top + HERO_HEADER_CONTENT_HEIGHT - Spacing.xs }]}>

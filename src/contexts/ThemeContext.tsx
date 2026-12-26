@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useEffect, useMemo, useState } from 'react';
-import { Appearance, StyleSheet } from 'react-native';
+import { Appearance, Platform, StyleSheet } from 'react-native';
+import * as NavigationBar from 'expo-navigation-bar';
+import * as SystemUI from 'expo-system-ui';
 
 import { lightColors, darkColors, type ColorPalette } from '@/constants/colors';
 import {
@@ -139,6 +141,20 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const scheme = resolveScheme(mode, systemScheme);
     return { ...themes[scheme], mode, setMode, isThemeReady };
   }, [mode, systemScheme, setMode, isThemeReady]);
+
+  // The system bars are outside every React view: under Android's edge-to-edge
+  // the gesture/button bar is transparent, so what shows through it is the
+  // WINDOW background. `app.json` can only name one static colour for that, so
+  // the themed one has to be pushed down here on every change — without this
+  // the bar stays light while the app is dark.
+  const { background } = value.Colors;
+  const { isDark } = value;
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(background);
+    if (Platform.OS === 'android') {
+      void NavigationBar.setButtonStyleAsync(isDark ? 'light' : 'dark');
+    }
+  }, [background, isDark]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

@@ -39,6 +39,8 @@ export function UpdateRequiredModal({
     <Modal
       visible={visible}
       transparent
+      statusBarTranslucent
+      navigationBarTranslucent
       animationType="fade"
       onRequestClose={forceUpdate ? () => {} : onDismiss}
     >

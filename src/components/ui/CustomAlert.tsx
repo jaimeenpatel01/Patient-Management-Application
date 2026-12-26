@@ -61,6 +61,8 @@ export function CustomAlert() {
     <Modal
       visible={visible}
       transparent
+      statusBarTranslucent
+      navigationBarTranslucent
       animationType="fade"
       onRequestClose={handleDismiss}
     >

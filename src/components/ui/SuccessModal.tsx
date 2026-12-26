@@ -12,7 +12,7 @@ interface SuccessModalProps {
 export function SuccessModal({ visible, title = 'Success!', message }: SuccessModalProps) {
   const { styles } = useStyles();
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <Modal visible={visible} transparent statusBarTranslucent navigationBarTranslucent animationType="fade">
       <View style={styles.overlay}>
         <View style={styles.content}>
           <SuccessCheckmark />

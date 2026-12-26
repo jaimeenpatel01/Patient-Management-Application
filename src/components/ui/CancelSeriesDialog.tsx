@@ -16,7 +16,14 @@ interface CancelSeriesDialogProps {
 export function CancelSeriesDialog({ visible, patientName, scheduleLabel, onKeep, onConfirm }: CancelSeriesDialogProps) {
   const { Colors, styles } = useStyles();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onKeep}>
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="fade"
+      onRequestClose={onKeep}
+    >
       <TouchableWithoutFeedback onPress={onKeep}>
         <View style={styles.overlay}>
           <TouchableWithoutFeedback onPress={() => {}}>

@@ -223,7 +223,14 @@ export default function ConsultationDetailScreen() {
       </ScrollView>
 
       {/* Add Modal */}
-      <Modal transparent visible={modalVisible} animationType="slide" onRequestClose={() => setModalVisible(false)}>
+      <Modal
+        transparent
+        visible={modalVisible}
+        statusBarTranslucent
+        navigationBarTranslucent
+        animationType="slide"
+        onRequestClose={() => setModalVisible(false)}
+      >
         <KeyboardAvoidingView 
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalOverlay}
