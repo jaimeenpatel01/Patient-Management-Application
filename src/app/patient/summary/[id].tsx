@@ -7,9 +7,9 @@ import { getPaymentsByPatientId } from '@/services/offline/paymentService.offlin
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import type { Patient, Attendance, Payment } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
 import { useAlert } from '@/contexts/AlertContext';
+import { patientSummaryFileName } from '@/lib/exportFileName';
+import { sharePdf } from '@/lib/pdfExport';
 
 export default function PatientSummaryScreen() {
   const { Colors, styles } = useStyles();
@@ -120,12 +120,11 @@ export default function PatientSummaryScreen() {
         </html>
       `;
 
-      const { uri } = await Print.printToFileAsync({ html });
-      await Sharing.shareAsync(uri, {
-        UTI: '.pdf',
-        mimeType: 'application/pdf',
-        dialogTitle: `${patient.full_name} Summary`,
-      });
+      await sharePdf(
+        html,
+        patientSummaryFileName(patient.full_name),
+        `${patient.full_name} Summary`
+      );
     } catch (error: any) {
       showAlert('Error', error.message);
     }

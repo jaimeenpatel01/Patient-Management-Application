@@ -3,19 +3,20 @@ import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
-import * as Print from 'expo-print';
 import { Ionicons } from '@expo/vector-icons';
 import { getPatients } from '@/services/patientService';
 import { getPayments } from '@/services/paymentService';
 import { getAttendances } from '@/services/attendanceService';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { useAlert } from '@/contexts/AlertContext';
+import { dataExportFileName, type ExportDataset } from '@/lib/exportFileName';
+import { sharePdf } from '@/lib/pdfExport';
 
 // A page size large enough to pull every row in one request for a single-doctor
 // dataset. Export is a best-effort, online-only action (see summary).
 const EXPORT_PAGE_SIZE = 5000;
 
-type ExportKind = 'patients' | 'payments' | 'attendance';
+type ExportKind = ExportDataset;
 type ExportFormat = 'csv' | 'pdf';
 
 /** Escape a value for a CSV cell: wrap in quotes and double up embedded quotes
@@ -99,17 +100,9 @@ async function writeAndShareCsv(fileName: string, csv: string): Promise<void> {
   }
 }
 
-async function shareAsPdf(dialogTitle: string, title: string, headers: string[], rows: unknown[][]): Promise<void> {
+async function shareAsPdf(kind: ExportKind, title: string, headers: string[], rows: unknown[][]): Promise<void> {
   const html = buildPdfHtml(title, headers, rows);
-  const { uri } = await Print.printToFileAsync({ html });
-
-  if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(uri, {
-      UTI: '.pdf',
-      mimeType: 'application/pdf',
-      dialogTitle,
-    });
-  }
+  await sharePdf(html, dataExportFileName(kind, 'pdf'), title);
 }
 
 export default function DataExportScreen() {
@@ -138,9 +131,9 @@ export default function DataExportScreen() {
       ]);
 
       if (format === 'csv') {
-        await writeAndShareCsv('patients.csv', toCsv(headers, rows));
+        await writeAndShareCsv(dataExportFileName('patients', 'csv'), toCsv(headers, rows));
       } else {
-        await shareAsPdf('Patients Export', 'Patients Export', headers, rows);
+        await shareAsPdf('patients', 'Patients Export', headers, rows);
       }
     } catch (err: any) {
       showAlert('Export Failed', err?.message || 'Could not export patients.');
@@ -168,9 +161,9 @@ export default function DataExportScreen() {
       ]);
 
       if (format === 'csv') {
-        await writeAndShareCsv('payments.csv', toCsv(headers, rows));
+        await writeAndShareCsv(dataExportFileName('payments', 'csv'), toCsv(headers, rows));
       } else {
-        await shareAsPdf('Payments Export', 'Payments Export', headers, rows);
+        await shareAsPdf('payments', 'Payments Export', headers, rows);
       }
     } catch (err: any) {
       showAlert('Export Failed', err?.message || 'Could not export payments.');
@@ -195,9 +188,9 @@ export default function DataExportScreen() {
       ]);
 
       if (format === 'csv') {
-        await writeAndShareCsv('attendance.csv', toCsv(headers, rows));
+        await writeAndShareCsv(dataExportFileName('attendance', 'csv'), toCsv(headers, rows));
       } else {
-        await shareAsPdf('Attendance Export', 'Attendance Export', headers, rows);
+        await shareAsPdf('attendance', 'Attendance Export', headers, rows);
       }
     } catch (err: any) {
       showAlert('Export Failed', err?.message || 'Could not export attendance.');

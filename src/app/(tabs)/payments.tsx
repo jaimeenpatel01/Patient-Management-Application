@@ -3,8 +3,6 @@ import { View, Text, SectionList, TouchableOpacity, RefreshControl, ScrollView }
 import { useRouter, useFocusEffect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
 import { useAlert } from '@/contexts/AlertContext';
 import { useAuth } from '@/hooks/useAuth';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
@@ -14,6 +12,8 @@ import { ActionMenu } from '@/components/ui/ActionMenu';
 import { getPayments, deletePayment, getRevenueStatistics, PaymentWithPatient, RevenueStats } from '@/services/offline/paymentService.offline';
 import { groupItemsByDate, toLocalDateString } from '@/lib/formatters';
 import { generateInvoiceHtml, getInvoiceNumber } from '@/lib/invoiceTemplate';
+import { invoiceFileName } from '@/lib/exportFileName';
+import { sharePdf } from '@/lib/pdfExport';
 
 const PAGE_SIZE = 20;
 
@@ -195,20 +195,21 @@ export default function PaymentsScreen() {
       return;
     }
     try {
+      const patientName = payment.patient?.full_name || 'Unknown Patient';
+      const invoiceNumber = getInvoiceNumber(payment);
       const html = generateInvoiceHtml(
         payment,
         {
-          full_name: payment.patient?.full_name || 'Unknown Patient',
+          full_name: patientName,
           phone: payment.patient?.phone || undefined,
         },
         profile
       );
-      const { uri } = await Print.printToFileAsync({ html });
-      await Sharing.shareAsync(uri, {
-        UTI: '.pdf',
-        mimeType: 'application/pdf',
-        dialogTitle: `${getInvoiceNumber(payment)} Invoice`,
-      });
+      await sharePdf(
+        html,
+        invoiceFileName(invoiceNumber, patientName, payment.payment_date),
+        `${invoiceNumber} Invoice`
+      );
     } catch (error: any) {
       showAlert('Error', error.message || 'Failed to generate invoice.');
     }

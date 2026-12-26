@@ -2,8 +2,6 @@ import React, { useState, useCallback } from 'react';
 import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams, Stack, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -12,6 +10,8 @@ import { getPatientById } from '@/services/offline/patientService.offline';
 import { useAuth } from '@/hooks/useAuth';
 import { useAlert } from '@/contexts/AlertContext';
 import { generateInvoiceHtml, getInvoiceNumber } from '@/lib/invoiceTemplate';
+import { invoiceFileName } from '@/lib/exportFileName';
+import { sharePdf } from '@/lib/pdfExport';
 import type { Payment, Patient } from '@/types';
 
 export default function PatientPaymentsScreen() {
@@ -40,21 +40,22 @@ export default function PatientPaymentsScreen() {
       return;
     }
     try {
+      const patientName = patient?.full_name || 'Unknown Patient';
+      const invoiceNumber = getInvoiceNumber(payment);
       const html = generateInvoiceHtml(
         payment,
         {
-          full_name: patient?.full_name || 'Unknown Patient',
+          full_name: patientName,
           phone: patient?.phone || undefined,
           address: patient?.address || undefined,
         },
         profile
       );
-      const { uri } = await Print.printToFileAsync({ html });
-      await Sharing.shareAsync(uri, {
-        UTI: '.pdf',
-        mimeType: 'application/pdf',
-        dialogTitle: `${getInvoiceNumber(payment)} Invoice`,
-      });
+      await sharePdf(
+        html,
+        invoiceFileName(invoiceNumber, patientName, payment.payment_date),
+        `${invoiceNumber} Invoice`
+      );
     } catch (error: any) {
       showAlert('Error', error.message || 'Failed to generate invoice.');
     }
