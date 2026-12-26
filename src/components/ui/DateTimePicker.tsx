@@ -11,9 +11,18 @@ interface CustomDateTimePickerProps {
   onChange: (val: string) => void;
   mode?: 'date' | 'time';
   error?: string;
+  /** One line — icon and value side by side — for a tile that sits in a row of pills. */
+  compact?: boolean;
 }
 
-export function AppDateTimePicker({ label, value, onChange, mode = 'date', error }: CustomDateTimePickerProps) {
+export function AppDateTimePicker({
+  label,
+  value,
+  onChange,
+  mode = 'date',
+  error,
+  compact = false,
+}: CustomDateTimePickerProps) {
   const { Colors, isDark, styles } = useStyles();
   const [show, setShow] = useState(false);
 
@@ -68,9 +77,9 @@ export function AppDateTimePicker({ label, value, onChange, mode = 'date', error
       : 'Pick a time';
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, compact && styles.containerCompact]}>
       <TouchableOpacity
-        style={[styles.tile, error ? styles.tileError : null]}
+        style={[styles.tile, compact && styles.tileCompact, error ? styles.tileError : null]}
         onPress={() => setShow(true)}
         activeOpacity={0.7}
       >
@@ -79,8 +88,13 @@ export function AppDateTimePicker({ label, value, onChange, mode = 'date', error
           size={18}
           color={Colors.primary}
         />
-        {label && <Text style={styles.label}>{label}</Text>}
-        <Text style={[styles.valueText, !value && styles.placeholderText]}>{displayValue}</Text>
+        {label && <Text style={[styles.label, compact && styles.labelCompact]}>{label}</Text>}
+        <Text
+          style={[styles.valueText, compact && styles.valueTextCompact, !value && styles.placeholderText]}
+          numberOfLines={1}
+        >
+          {displayValue}
+        </Text>
       </TouchableOpacity>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
@@ -133,6 +147,10 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: {
     marginBottom: Spacing.md,
   },
+  containerCompact: {
+    flex: 1,
+    marginBottom: 0,
+  },
   // Icon, then label, then value — stacked, so two of these sit side by side in
   // a row without the value ever being squeezed onto a second line.
   tile: {
@@ -141,6 +159,13 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     borderColor: Colors.border,
     borderRadius: BorderRadius.lg,
     padding: Spacing.base,
+  },
+  tileCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.md,
   },
   tileError: {
     borderColor: Colors.error,
@@ -153,11 +178,19 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     color: Colors.textTertiary,
     marginTop: Spacing.sm + 2,
   },
+  labelCompact: {
+    marginTop: 0,
+  },
   valueText: {
     fontSize: Typography.base,
     fontWeight: Typography.semibold,
     color: Colors.text,
     marginTop: Spacing.xs / 2,
+  },
+  valueTextCompact: {
+    flexShrink: 1,
+    fontSize: Typography.sm,
+    marginTop: 0,
   },
   placeholderText: {
     color: Colors.textTertiary,

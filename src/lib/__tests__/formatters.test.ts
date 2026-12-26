@@ -5,14 +5,20 @@
  * Tests cover:
  *   groupItemsByDate  — grouping, sorting newest-first, date formatting, unknown-date fallback
  *   formatTime12Hour  — AM/PM conversion, midnight, noon, boundary hours
+ *   formatTimeParts   — the hour/meridiem split the attendance timeline rail shows
+ *   formatDayHeading  — TODAY / YESTERDAY / weekday labels for a day header
  *   getInitials       — single word, two words, many words (slice to 2), empty string
  *   getDoctorDisplayName — prefix logic, already-prefixed names, email fallback, null name
  */
 
 import {
   groupItemsByDate,
+  formatDayHeading,
   formatTime12Hour,
+  formatTimeParts,
   formatShortDate,
+  formatWeekdayList,
+  formatWeekdayShortDate,
   getInitials,
   getDoctorDisplayName,
 } from '@/lib/formatters';
@@ -200,6 +206,126 @@ describe('formatTime12Hour', () => {
 
   it('should convert 12:30 to 12:30 PM (not 00:30 PM)', () => {
     expect(formatTime12Hour('12:30')).toBe('12:30 PM');
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// formatTimeParts
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('formatTimeParts', () => {
+  it('splits a morning time into an unpadded hour and AM', () => {
+    expect(formatTimeParts('09:30')).toEqual({ time: '9:30', period: 'AM' });
+  });
+
+  it('converts an afternoon time to 12-hour and PM', () => {
+    expect(formatTimeParts('16:05')).toEqual({ time: '4:05', period: 'PM' });
+  });
+
+  it('reads midnight as 12 AM and noon as 12 PM', () => {
+    expect(formatTimeParts('00:00')).toEqual({ time: '12:00', period: 'AM' });
+    expect(formatTimeParts('12:00')).toEqual({ time: '12:00', period: 'PM' });
+  });
+
+  it('ignores a seconds component, as Postgres time values carry one', () => {
+    expect(formatTimeParts('17:45:00')).toEqual({ time: '5:45', period: 'PM' });
+  });
+
+  it('returns the input with no period when it is not a time', () => {
+    expect(formatTimeParts('')).toEqual({ time: '', period: '' });
+    expect(formatTimeParts('not-a-time')).toEqual({ time: 'not-a-time', period: '' });
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// formatDayHeading
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('formatDayHeading', () => {
+  const today = new Date(2026, 11, 25, 14, 30);
+
+  it('names today and keeps the weekday date beside it', () => {
+    expect(formatDayHeading('2026-12-25', today)).toEqual({
+      label: 'TODAY',
+      detail: 'Fri, 25 Dec',
+    });
+  });
+
+  it('names yesterday', () => {
+    expect(formatDayHeading('2026-12-24', today)).toEqual({
+      label: 'YESTERDAY',
+      detail: 'Thu, 24 Dec',
+    });
+  });
+
+  it('leads an older day with its weekday, without repeating it in the detail', () => {
+    expect(formatDayHeading('2026-12-21', today)).toEqual({
+      label: 'MONDAY',
+      detail: '21 Dec',
+    });
+  });
+
+  it('keeps the year on a day from another year', () => {
+    expect(formatDayHeading('2025-12-21', today)).toEqual({
+      label: 'SUNDAY',
+      detail: '21 Dec 2025',
+    });
+  });
+
+  it('compares calendar days, not elapsed hours', () => {
+    // Just after midnight: yesterday is still 24 hours away by the clock.
+    const justPastMidnight = new Date(2026, 11, 25, 0, 10);
+    expect(formatDayHeading('2026-12-24', justPastMidnight).label).toBe('YESTERDAY');
+  });
+
+  it('falls back to the raw value when it is not a date', () => {
+    expect(formatDayHeading('Unknown Date', today)).toEqual({ label: 'Unknown Date', detail: '' });
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// formatWeekdayList
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('formatWeekdayList', () => {
+  it('returns an empty string for no days', () => {
+    expect(formatWeekdayList([])).toBe('');
+  });
+
+  it('returns the single day on its own', () => {
+    expect(formatWeekdayList([3])).toBe('Wed');
+  });
+
+  it('joins two days with an ampersand', () => {
+    expect(formatWeekdayList([1, 3])).toBe('Mon & Wed');
+  });
+
+  it('joins three or more with commas and a final ampersand', () => {
+    expect(formatWeekdayList([1, 3, 5])).toBe('Mon, Wed & Fri');
+  });
+
+  it('sorts the days regardless of the order they were picked in', () => {
+    expect(formatWeekdayList([5, 1, 3])).toBe('Mon, Wed & Fri');
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// formatWeekdayShortDate
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('formatWeekdayShortDate', () => {
+  const today = new Date(2026, 11, 23);
+
+  it('prefixes the weekday and drops the year within the current year', () => {
+    expect(formatWeekdayShortDate('2026-12-23', today)).toBe('Wed, 23 Dec');
+  });
+
+  it('keeps the year for another year', () => {
+    expect(formatWeekdayShortDate('2027-02-03', today)).toBe('Wed, 3 Feb 2027');
+  });
+
+  it('returns the input unchanged when it is not a full date', () => {
+    expect(formatWeekdayShortDate('not-a-date', today)).toBe('not-a-date');
   });
 });
 

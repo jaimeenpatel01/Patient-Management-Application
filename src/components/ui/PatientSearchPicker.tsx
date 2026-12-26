@@ -2,13 +2,11 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   TouchableOpacity,
   Modal,
   FlatList,
   StyleProp,
   ViewStyle,
-  TouchableWithoutFeedback,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
@@ -38,9 +36,17 @@ interface PatientSearchPickerProps {
 }
 
 /**
+ * Age and visit type, the two things that tell two same-named patients apart.
+ * Either may be unset, so the line is dropped when both are.
+ */
+function patientMeta(patient: Patient): string {
+  return [patient.age, patient.visit_type].filter(Boolean).join(' · ');
+}
+
+/**
  * A reusable patient search picker.
  *
- * Renders a tappable trigger that opens a rich bottom-sheet style modal 
+ * Renders a tappable trigger that opens a rich bottom-sheet style modal
  * where the user can search for and select a patient.
  */
 export function PatientSearchPicker({
@@ -68,11 +74,7 @@ export function PatientSearchPicker({
     onSelect(patient);
   };
 
-  // Age and visit type, the two things that tell two same-named patients apart
-  // on a form; either may be unset, so the line is dropped when both are.
-  const selectedMeta = selectedPatient
-    ? [selectedPatient.age, selectedPatient.visit_type].filter(Boolean).join(' · ')
-    : '';
+  const selectedMeta = selectedPatient ? patientMeta(selectedPatient) : '';
 
   return (
     <>
@@ -119,6 +121,10 @@ export function PatientSearchPicker({
         visible={modalVisible}
         animationType="slide"
         transparent={true}
+        // A modal is its own Android window, so it does not inherit the themed
+        // window background and would otherwise paint a light bar over ours.
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => {
           setModalVisible(false);
           setSearchQuery('');
@@ -128,19 +134,10 @@ export function PatientSearchPicker({
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalOverlay}
         >
-          <TouchableWithoutFeedback onPress={() => {
-            setModalVisible(false);
-            setSearchQuery('');
-          }}>
-            <View style={StyleSheet.absoluteFill} />
-          </TouchableWithoutFeedback>
-          
+          {/* No tap-to-dismiss backdrop: the sheet closes through the close
+              button or the back button, so a stray tap while searching can't
+              drop a half-finished selection. */}
           <SafeAreaView edges={['bottom']} style={styles.modalContainer}>
-            {/* Drag Handle */}
-            <View style={styles.dragHandleContainer}>
-              <View style={styles.dragHandle} />
-            </View>
-
             {/* Header */}
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Select Patient</Text>
@@ -162,23 +159,29 @@ export function PatientSearchPicker({
                 placeholder="Search patient name"
                 value={searchQuery}
                 onChangeText={setSearchQuery}
+                containerStyle={styles.searchBox}
               />
             </View>
 
             {/* Results */}
             {loading ? (
-              <View style={styles.stateContainer}>
+              <View style={[styles.stateContainer, styles.stateFill]}>
                  <Text style={styles.stateText}>Loading patients...</Text>
               </View>
             ) : (
               <FlatList
                 data={filtered}
                 keyExtractor={(p) => p.id}
-                contentContainerStyle={styles.listContent}
+                style={styles.list}
+                contentContainerStyle={[
+                  styles.listContent,
+                  filtered.length === 0 && styles.listContentEmpty,
+                ]}
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
                 renderItem={({ item }) => {
                   const isSelected = value === item.id;
+                  const meta = patientMeta(item);
                   return (
                     <TouchableOpacity
                       style={[styles.listItem, isSelected && styles.listItemActive]}
@@ -190,16 +193,18 @@ export function PatientSearchPicker({
                           {getInitials(item.full_name)}
                         </Text>
                       </View>
-                      
+
                       <View style={styles.listItemInfo}>
-                        <Text style={[styles.listItemName, isSelected && styles.listItemNameActive]}>
+                        <Text style={styles.listItemName} numberOfLines={1}>
                           {item.full_name}
                         </Text>
-                        {item.phone ? (
-                          <Text style={[styles.listItemSub, isSelected && styles.listItemSubActive]}>{item.phone}</Text>
+                        {meta ? (
+                          <Text style={styles.listItemSub} numberOfLines={1}>
+                            {meta}
+                          </Text>
                         ) : null}
                       </View>
-                      
+
                       {isSelected ? (
                         <View style={styles.checkIconBg}>
                           <Ionicons name="checkmark" size={16} color={Colors.textInverse} />
@@ -316,46 +321,52 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     backgroundColor: Colors.surface,
     borderTopLeftRadius: BorderRadius['2xl'],
     borderTopRightRadius: BorderRadius['2xl'],
-    maxHeight: '85%',
+    // Fixed, not content-sized: filtering down to one result must not make the
+    // sheet shrink under the user's finger while they're typing.
+    height: '85%',
     ...Shadows.xl,
-  },
-  dragHandleContainer: {
-    alignItems: 'center',
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.xs,
-  },
-  dragHandle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: Colors.disabled,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderLight,
+    paddingTop: Spacing.lg,
   },
   modalTitle: {
     fontSize: Typography.lg,
-    fontWeight: Typography.bold,
+    fontWeight: Typography.semibold,
+    letterSpacing: -0.2,
     color: Colors.text,
   },
   closeButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: Colors.surfaceSecondary,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: Colors.surfaceElevated,
     justifyContent: 'center',
     alignItems: 'center',
   },
   searchWrapper: {
-    padding: Spacing.base,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.base,
     borderBottomWidth: 1,
     borderBottomColor: Colors.borderLight,
+  },
+  searchBox: {
+    backgroundColor: Colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: BorderRadius.md,
+    height: 46,
+  },
+  list: {
+    flex: 1,
+  },
+  listContentEmpty: {
+    flexGrow: 1,
+    justifyContent: 'center',
   },
   listContent: {
     paddingBottom: Spacing['4xl'],
@@ -365,10 +376,9 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
   listItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: Spacing.md,
+    height: 64,
     paddingHorizontal: Spacing.sm,
     borderRadius: BorderRadius.lg,
-    marginBottom: Spacing.xs,
   },
   listItemActive: {
     backgroundColor: Colors.primaryFaded,
@@ -382,15 +392,15 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     alignItems: 'center',
   },
   avatarActive: {
-    backgroundColor: Colors.surface,
+    backgroundColor: Colors.primaryFaded,
   },
   avatarText: {
     fontSize: Typography.base,
-    fontWeight: Typography.bold,
+    fontWeight: Typography.semibold,
     color: Colors.textSecondary,
   },
   avatarTextActive: {
-    color: Colors.primary,
+    color: Colors.primaryDark,
   },
   listItemInfo: {
     flex: 1,
@@ -400,17 +410,11 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     fontSize: Typography.base,
     fontWeight: Typography.semibold,
     color: Colors.text,
-    marginBottom: 2,
-  },
-  listItemNameActive: {
-    color: Colors.primaryDark,
   },
   listItemSub: {
-    fontSize: Typography.sm,
+    fontSize: Typography.xs,
     color: Colors.textSecondary,
-  },
-  listItemSubActive: {
-    color: Colors.primary,
+    marginTop: 2,
   },
   checkIconBg: {
     width: 24,
@@ -425,6 +429,9 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     paddingVertical: Spacing['4xl'],
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  stateFill: {
+    flex: 1,
   },
   stateText: {
     fontSize: Typography.sm,

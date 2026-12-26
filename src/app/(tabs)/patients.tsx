@@ -16,6 +16,7 @@ import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme
 import { useTabBarMetrics } from '@/hooks/useTabBarMetrics';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PatientSearchPicker } from '@/components/ui/PatientSearchPicker';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { StatusToggle } from '@/components/ui/StatusToggle';
 import { useToast } from '@/contexts/ToastContext';
 import { getReadableError } from '@/lib/errorMessages';
@@ -59,6 +60,14 @@ export default function PatientsScreen() {
     await loadPatients();
     setIsRefreshing(false);
   };
+
+  const statusOptions = React.useMemo(
+    () => [
+      { label: t('patients.active'), value: 'active' as const },
+      { label: t('patients.inactive'), value: 'inactive' as const },
+    ],
+    [t]
+  );
 
   const filteredPatients = React.useMemo(() => {
     return patients.filter(p => 
@@ -138,20 +147,11 @@ export default function PatientsScreen() {
         />
         
         <View style={styles.filterTabs}>
-          <TouchableOpacity
-            style={[styles.filterTab, filterStatus === 'active' && styles.filterTabActiveSelected]}
-            onPress={() => setFilterStatus('active')}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.filterTabText, filterStatus === 'active' && styles.filterTabActiveSelectedText]}>{t('patients.active')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.filterTab, filterStatus === 'inactive' && styles.filterTabActive]}
-            onPress={() => setFilterStatus('inactive')}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.filterTabText, filterStatus === 'inactive' && styles.filterTabTextActive]}>{t('patients.inactive')}</Text>
-          </TouchableOpacity>
+          <SegmentedControl
+            options={statusOptions}
+            value={filterStatus}
+            onChange={setFilterStatus}
+          />
         </View>
       </View>
 
@@ -233,40 +233,7 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     borderBottomColor: Colors.borderLight,
   },
   filterTabs: {
-    flexDirection: 'row',
-    backgroundColor: Colors.surfaceSecondary,
-    borderRadius: BorderRadius.full,
-    padding: 3,
     marginTop: Spacing.sm,
-  },
-  filterTab: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 6,
-    borderRadius: BorderRadius.full,
-  },
-  filterTabActive: {
-    backgroundColor: Colors.surface,
-    ...Shadows.sm,
-  },
-  // The selected 'Active' tab gets its own green treatment (distinct from
-  // filterTabActive, which the selected 'Inactive' tab still uses).
-  filterTabActiveSelected: {
-    backgroundColor: Colors.successSurface,
-    ...Shadows.sm,
-  },
-  filterTabText: {
-    fontSize: Typography.sm,
-    color: Colors.textSecondary,
-    fontWeight: Typography.medium,
-  },
-  filterTabTextActive: {
-    color: Colors.primary,
-    fontWeight: Typography.bold,
-  },
-  filterTabActiveSelectedText: {
-    color: Colors.success,
-    fontWeight: Typography.bold,
   },
 
   errorBanner: {
