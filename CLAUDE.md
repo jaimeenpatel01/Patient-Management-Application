@@ -33,6 +33,13 @@ Before finishing a change, run `npm test`, `npm run lint` and `npx tsc --noEmit`
 > can't tell apart from the last one. Building the same version deliberately is
 > fine — rebuilding an artifact, testing locally — but it should be a stated
 > choice, not an oversight.
+>
+> **When a build finishes, hand over the Play Console text with it.** Give the
+> release name and the "What's new" notes ready to paste, without being asked.
+> Write them for physiotherapists using the app — what changed for them — not
+> as a developer changelog: no file names, migrations or internals. Play
+> Console caps release notes at 500 characters per language, and the app ships
+> `en` and `hi`, so supply both.
 
 
 1. Bump `expo.version` in `app.json` (e.g. `2.4.1` → `2.5.0`) and update `APP_VERSION` in `src/constants/options.ts` to match (it's hard-coded and shown on the About screen). Commit both. Every release needs a higher version than the last one shipped, or the update prompt can't tell builds apart. `eas.json` uses `appVersionSource: "remote"` + `autoIncrement`, so EAS bumps the Android `versionCode` itself; it does not bump `version`. `package.json`'s `version` is unused; ignore it.
