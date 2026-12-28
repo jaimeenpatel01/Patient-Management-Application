@@ -2,7 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { View, Text, ScrollView, ActivityIndicator, Alert, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams, Stack , useFocusEffect } from 'expo-router';
 import { getPatientById } from '@/services/offline/patientService.offline';
-import { getAttendances } from '@/services/offline/attendanceService.offline';
+import { getAttendancesByPatientId } from '@/services/offline/attendanceService.offline';
 import { getPaymentsByPatientId } from '@/services/offline/paymentService.offline';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import type { Patient, Attendance, Payment } from '@/types';
@@ -26,9 +26,9 @@ export default function PatientSummaryScreen() {
     if (pResult.data) {
       setPatient(pResult.data);
     }
-    const aResult = await getAttendances();
+    const aResult = await getAttendancesByPatientId(id);
     if (aResult.data) {
-      setAttendances(aResult.data.filter(a => a.patient_id === id));
+      setAttendances(aResult.data);
     }
     const payResult = await getPaymentsByPatientId(id);
     if (payResult.data) {
