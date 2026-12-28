@@ -27,7 +27,10 @@ import { UpdateRequiredModal } from '@/components/UpdateRequiredModal';
 import { getAppSettings } from '@/services/appSettingsService';
 import { isVersionBelow } from '@/lib/version';
 
-// Keep the native splash visible until we're ready to show our JS one.
+// Keep the native splash visible until we're ready to show our JS one. The
+// native splash carries no image — only app.json's splash background colour,
+// which matches `Colors.background` in both schemes — so the logo belongs to
+// `AnimatedSplash` alone and is never shown twice. See CLAUDE.md.
 SplashScreen.preventAutoHideAsync();
 
 // ─── Auth redirects ───────────────────────────────────────────────────────────
@@ -181,12 +184,29 @@ function useUpdateGate() {
 function ThemedRoot() {
   const { Colors, isDark, isThemeReady } = useTheme();
   const [showSplash, setShowSplash] = useState(true);
+  const [nativeSplashHidden, setNativeSplashHidden] = useState(false);
   const updateGate = useUpdateGate();
 
   // Hold the native splash until the stored preference has resolved, so the
-  // animated JS splash never paints in the wrong scheme.
+  // animated JS splash never paints in the wrong scheme. `AnimatedSplash` is
+  // mounted the whole time but idle; releasing it only once `hideAsync()` has
+  // settled means its entrance plays from the first frame rather than from
+  // wherever it had got to while still covered.
   useEffect(() => {
-    if (isThemeReady) SplashScreen.hideAsync();
+    if (!isThemeReady) return;
+
+    let cancelled = false;
+    SplashScreen.hideAsync()
+      // A failure here still leaves the JS splash to take over, so swallow it
+      // rather than stranding the app behind a splash that never animates.
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setNativeSplashHidden(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [isThemeReady]);
 
   // react-navigation keeps its own palette, used for the scene background and
@@ -240,7 +260,10 @@ function ThemedRoot() {
 
         {/* Animated JS splash rendered on top of everything */}
         {showSplash && (
-          <AnimatedSplash onFinished={() => setShowSplash(false)} />
+          <AnimatedSplash
+            start={nativeSplashHidden}
+            onFinished={() => setShowSplash(false)}
+          />
         )}
       </SafeAreaView>
     </NavigationThemeProvider>
