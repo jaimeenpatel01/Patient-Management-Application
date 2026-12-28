@@ -51,69 +51,64 @@ function formatDate(date: Date): string {
   return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
 }
 
+/** One row of public.dashboard_payment_stats. */
+interface PaymentWindowRow {
+  collected: number | string | null;
+  pending: number | string | null;
+  payment_patients: number | null;
+}
+
+const toNumber = (value: number | string | null | undefined): number => Number(value ?? 0) || 0;
+
 export async function getDashboardStats(): Promise<{ data: DashboardStats | null; error: string | null }> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   try {
-    // 1. Fetch Global Patient Counts and Payments in parallel
-    const [
-      { count: totalPatientsCount, error: totalErr },
-      { count: activePatientsCount, error: activeErr },
-      { data: allPayments, error: paymentsError },
-    ] = await Promise.all([
-      supabase
-        .from('patients')
-        .select('*', { count: 'exact', head: true })
-        .eq('doctor_id', user.id),
-      supabase
-        .from('patients')
-        .select('*', { count: 'exact', head: true })
-        .eq('doctor_id', user.id)
-        .eq('is_active', true),
-      supabase
-        .from('payments')
-        .select('amount, status, created_at, payment_date, patient_id')
-        .eq('doctor_id', user.id),
+    const filters: DashboardFilter[] = ['daily', 'weekly', 'monthly'];
+    const ranges = filters.map((filter) => {
+      const { startDate, endDate } = getFilterDateRange(filter);
+      return { filter, start: formatDate(startDate), end: formatDate(endDate) };
+    });
+
+    // The payment windows are aggregated in SQL. Summing them here meant
+    // selecting every payment row, which PostgREST silently truncates at
+    // db-max-rows (1000) — so past that the totals stopped counting the most
+    // recent payments. Each RPC returns a single row instead.
+    const [counts, windows] = await Promise.all([
+      Promise.all([
+        supabase
+          .from('patients')
+          .select('*', { count: 'exact', head: true })
+          .eq('doctor_id', user.id),
+        supabase
+          .from('patients')
+          .select('*', { count: 'exact', head: true })
+          .eq('doctor_id', user.id)
+          .eq('is_active', true),
+      ]),
+      Promise.all(
+        ranges.map((r) =>
+          supabase.rpc('dashboard_payment_stats', { p_start: r.start, p_end: r.end }).single()
+        )
+      ),
     ]);
 
+    const [{ count: totalPatientsCount, error: totalErr }, { count: activePatientsCount, error: activeErr }] = counts;
     if (totalErr) throw new Error(totalErr.message);
     if (activeErr) throw new Error(activeErr.message);
-    if (paymentsError) throw new Error(paymentsError.message);
 
-    const filters: DashboardFilter[] = ['daily', 'weekly', 'monthly'];
     const stats = {} as DashboardStats;
 
-    // Pre-compute date strings once per payment to avoid repeated string parsing in the inner loop
-    const payments = (allPayments || []).map(p => ({
-      ...p,
-      createdStr: p.created_at.split('T')[0],
-      paidStr: p.payment_date?.split('T')[0],
-    }));
+    ranges.forEach((range, i) => {
+      const { data, error } = windows[i];
+      if (error) throw new Error(error.message);
 
-    for (const filter of filters) {
-      const range = getFilterDateRange(filter);
-      const startStr = formatDate(range.startDate);
-      const endStr = formatDate(range.endDate);
+      const row = (data ?? {}) as PaymentWindowRow;
+      const collected = toNumber(row.collected);
+      const pending = toNumber(row.pending);
 
-      let collected = 0;
-      let pending = 0;
-      const paymentPatients = new Set<string>();
-
-      for (const p of payments) {
-        const inCreated = p.createdStr >= startStr && p.createdStr <= endStr;
-        const inPaid = p.paidStr && p.paidStr >= startStr && p.paidStr <= endStr;
-
-        if (p.status === 'paid' && (inPaid || inCreated)) {
-          collected += p.amount;
-          paymentPatients.add(p.patient_id);
-        } else if ((p.status === 'pending' || p.status === 'partially_paid') && inCreated) {
-          pending += p.amount;
-          paymentPatients.add(p.patient_id);
-        }
-      }
-
-      stats[filter] = {
+      stats[range.filter] = {
         overview: {
           activePatients: activePatientsCount || 0,
           totalPatients: totalPatientsCount || 0,
@@ -121,12 +116,12 @@ export async function getDashboardStats(): Promise<{ data: DashboardStats | null
           pending,
         },
         payment: {
-          totalPatients: paymentPatients.size,
+          totalPatients: row.payment_patients ?? 0,
           revenue: collected,
           outstanding: pending,
-        }
+        },
       };
-    }
+    });
 
     return { data: stats, error: null };
   } catch (error: any) {
@@ -150,11 +145,10 @@ export async function getRevenueTrend(monthsBack: number = 6): Promise<{ data: M
     const now = new Date();
     const rangeStart = new Date(now.getFullYear(), now.getMonth() - (monthsBack - 1), 1);
 
-    const { data, error } = await supabase
-      .from('payments')
-      .select('amount, payment_date, created_at')
-      .eq('doctor_id', user.id)
-      .eq('status', 'paid');
+    // Grouped in SQL — see the note in getDashboardStats.
+    const { data, error } = await supabase.rpc('revenue_trend', {
+      p_start: formatDate(rangeStart),
+    });
 
     if (error) throw new Error(error.message);
 
@@ -168,14 +162,9 @@ export async function getRevenueTrend(monthsBack: number = 6): Promise<{ data: M
     }
     const bucketByKey = new Map(buckets.map(b => [b.key, b]));
 
-    for (const p of data || []) {
-      const dateStr = p.payment_date || p.created_at;
-      if (!dateStr) continue;
-      const d = new Date(dateStr);
-      if (Number.isNaN(d.getTime()) || d < rangeStart) continue;
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const bucket = bucketByKey.get(key);
-      if (bucket) bucket.total += p.amount;
+    for (const row of (data ?? []) as { month_key: string; total: number | string }[]) {
+      const bucket = bucketByKey.get(row.month_key);
+      if (bucket) bucket.total = toNumber(row.total);
     }
 
     return { data: buckets, error: null };
@@ -198,34 +187,20 @@ export async function getPatientRetentionStats(): Promise<{ data: PatientRetenti
   if (!user) return { data: empty, error: 'Not authenticated' };
 
   try {
-    const { data, error } = await supabase
-      .from('attendances')
-      .select('patient_id, attendance_date')
-      .eq('doctor_id', user.id);
-
-    if (error) throw new Error(error.message);
-
     const now = new Date();
     const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
-    // Map of patient_id -> set of distinct 'YYYY-MM' months they were seen in
-    const patientMonths = new Map<string, Set<string>>();
-    for (const a of data || []) {
-      if (!a.attendance_date || !a.patient_id) continue;
-      const monthKey = a.attendance_date.slice(0, 7);
-      const set = patientMonths.get(a.patient_id) ?? new Set<string>();
-      set.add(monthKey);
-      patientMonths.set(a.patient_id, set);
-    }
+    // Aggregated in SQL — this used to read every attendance row the doctor
+    // had ever recorded, which PostgREST truncates at 1000.
+    const { data, error } = await supabase
+      .rpc('patient_retention_stats', { p_month_key: currentMonthKey })
+      .single();
 
-    let newPatients = 0;
-    let returningPatients = 0;
-    for (const months of patientMonths.values()) {
-      if (!months.has(currentMonthKey)) continue;
-      const hasPriorMonth = Array.from(months).some(m => m < currentMonthKey);
-      if (hasPriorMonth) returningPatients++;
-      else newPatients++;
-    }
+    if (error) throw new Error(error.message);
+
+    const row = (data ?? {}) as { new_patients: number | null; returning_patients: number | null };
+    const newPatients = row.new_patients ?? 0;
+    const returningPatients = row.returning_patients ?? 0;
 
     return {
       data: { newPatients, returningPatients, totalActivePatients: newPatients + returningPatients },

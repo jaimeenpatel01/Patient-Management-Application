@@ -58,4 +58,6 @@ export const supabase = {
     ),
   },
   from: jest.fn(() => _chain),
+  // RPCs resolve through the same chain, so `.single()` still works.
+  rpc: jest.fn(() => _chain),
 };
