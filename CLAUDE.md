@@ -17,9 +17,23 @@ eas build --platform android --profile production   # Play Store AAB
 eas build --platform android --profile production --local --non-interactive  # .aab built on this machine (~20 min; writes build-<timestamp>.aab to the repo root, git-ignored)
 ```
 
+**Never start a build without asking about the version first — see below.**
+
 Before finishing a change, run `npm test`, `npm run lint` and `npx tsc --noEmit`.
 
 ### Releasing a new version
+
+> **Always ask before building an APK or AAB.** Before running any `eas build`
+> command — preview APK, production AAB, local or on EAS — stop and ask whether
+> to bump the version. Show the current `expo.version` from `app.json` and offer
+> the obvious next patch, e.g. *"app.json is on 2.5.1. Bump to 2.5.2, or build
+> as-is?"* Don't assume, and don't start the build first and mention it after.
+> Forgetting the bump is easy and only shows up once the artifact is uploaded
+> and Play Console rejects it, or worse, accepts a build the update prompt
+> can't tell apart from the last one. Building the same version deliberately is
+> fine — rebuilding an artifact, testing locally — but it should be a stated
+> choice, not an oversight.
+
 
 1. Bump `expo.version` in `app.json` (e.g. `2.4.1` → `2.5.0`) and update `APP_VERSION` in `src/constants/options.ts` to match (it's hard-coded and shown on the About screen). Commit both. Every release needs a higher version than the last one shipped, or the update prompt can't tell builds apart. `eas.json` uses `appVersionSource: "remote"` + `autoIncrement`, so EAS bumps the Android `versionCode` itself; it does not bump `version`. `package.json`'s `version` is unused; ignore it.
 2. Build the `.aab` (command above) and upload it in Play Console (internal testing or production) with release notes.
