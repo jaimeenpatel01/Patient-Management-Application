@@ -2,7 +2,7 @@
   "expo": {
     "name": "PhysioDesk",
     "slug": "doctor-management-app",
-    "version": "2.5.0",
+    "version": "2.5.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "doctor-management-app",
@@ -25,13 +25,13 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F8FFFE",
-          "image": "./assets/images/icon.png",
+          "backgroundColor": "#F8FAFC",
+          "image": "./assets/images/splash-blank.png",
           "imageWidth": 150,
           "resizeMode": "contain",
           "dark": {
-            "backgroundColor": "#0C0F11",
-            "image": "./assets/images/icon.png",
+            "backgroundColor": "#050707",
+            "image": "./assets/images/splash-blank.png",
             "imageWidth": 150,
             "resizeMode": "contain"
           }

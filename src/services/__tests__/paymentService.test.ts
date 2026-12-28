@@ -55,23 +55,6 @@ const makePayment = (overrides: Partial<Payment> = {}): Payment => ({
   ...overrides,
 });
 
-// Helper to generate a payment_date in the current month/year
-function thisMonthDate(): string {
-  const now = new Date();
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const yyyy = now.getFullYear();
-  return `${yyyy}-${mm}-15`;
-}
-
-// Helper to generate a payment_date in the previous month
-function lastMonthDate(): string {
-  const now = new Date();
-  const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 15);
-  const mm = String(lastMonth.getMonth() + 1).padStart(2, '0');
-  const yyyy = lastMonth.getFullYear();
-  return `${yyyy}-${mm}-15`;
-}
-
 // ── Setup ─────────────────────────────────────────────────────────────────────
 
 beforeEach(() => {
@@ -176,10 +159,59 @@ describe('getPaymentsByPatientId', () => {
 describe('getRevenueStatistics', () => {
   const emptyStats = { totalPaid: 0, totalPending: 0, thisMonthPaid: 0 };
 
+  // The totals are now summed by the `revenue_statistics` SQL function rather
+  // than in JS, because selecting every payment row to add up here was
+  // silently truncated by PostgREST at 1000 rows. What is testable without a
+  // database is the wiring: the right function, the right arguments, and the
+  // mapping of the row it returns.
+
   it('should return zeroed stats with auth error when user is not authenticated', async () => {
     mockGetUser(null);
     const result = await getRevenueStatistics();
     expect(result).toEqual({ data: emptyStats, error: 'Not authenticated' });
+  });
+
+  it('should call the revenue_statistics RPC bounded by the current month', async () => {
+    mockQueryResult({ data: { total_paid: 0, total_pending: 0, this_month_paid: 0 }, error: null });
+    await getRevenueStatistics();
+
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const firstOfMonth = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
+    const lastOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    const lastDay = `${lastOfMonth.getFullYear()}-${pad(lastOfMonth.getMonth() + 1)}-${pad(lastOfMonth.getDate())}`;
+
+    expect(supabase.rpc).toHaveBeenCalledWith('revenue_statistics', {
+      p_month_start: firstOfMonth,
+      p_month_end: lastDay,
+    });
+  });
+
+  it('should map the returned row onto the stats shape', async () => {
+    mockQueryResult({
+      data: { total_paid: 800, total_pending: 300, this_month_paid: 500 },
+      error: null,
+    });
+    const result = await getRevenueStatistics();
+    expect(result).toEqual({
+      data: { totalPaid: 800, totalPending: 300, thisMonthPaid: 500 },
+      error: null,
+    });
+  });
+
+  it('should coerce numeric columns that arrive as strings', async () => {
+    mockQueryResult({
+      data: { total_paid: '1250.50', total_pending: '99.00', this_month_paid: '250.25' },
+      error: null,
+    });
+    const result = await getRevenueStatistics();
+    expect(result.data).toEqual({ totalPaid: 1250.5, totalPending: 99, thisMonthPaid: 250.25 });
+  });
+
+  it('should return zeroed stats when the row is empty (account with no payments)', async () => {
+    mockQueryResult({ data: null, error: null });
+    const result = await getRevenueStatistics();
+    expect(result).toEqual({ data: emptyStats, error: null });
   });
 
   it('should return zeroed stats on DB error', async () => {
@@ -187,84 +219,8 @@ describe('getRevenueStatistics', () => {
     const result = await getRevenueStatistics();
     expect(result).toEqual({ data: emptyStats, error: 'DB connection error' });
   });
-
-  it('should return zeroed stats when there are no payment rows', async () => {
-    mockQueryResult({ data: [], error: null });
-    const result = await getRevenueStatistics();
-    expect(result).toEqual({ data: emptyStats, error: null });
-  });
-
-  it('should sum only "paid" payments into totalPaid', async () => {
-    const rows = [
-      { amount: 300, status: 'paid', payment_date: lastMonthDate() },
-      { amount: 200, status: 'paid', payment_date: lastMonthDate() },
-      { amount: 500, status: 'pending', payment_date: lastMonthDate() },
-    ];
-    mockQueryResult({ data: rows, error: null });
-    const result = await getRevenueStatistics();
-    expect(result.data.totalPaid).toBe(500);
-  });
-
-  it('should sum both "pending" and "partially_paid" into totalPending', async () => {
-    const rows = [
-      { amount: 400, status: 'pending', payment_date: null },
-      { amount: 150, status: 'partially_paid', payment_date: null },
-      { amount: 100, status: 'paid', payment_date: lastMonthDate() },
-    ];
-    mockQueryResult({ data: rows, error: null });
-    const result = await getRevenueStatistics();
-    expect(result.data.totalPending).toBe(550);
-  });
-
-  it('should count "paid" payments in the current month in thisMonthPaid', async () => {
-    const rows = [
-      { amount: 800, status: 'paid', payment_date: thisMonthDate() },
-      { amount: 200, status: 'paid', payment_date: lastMonthDate() },
-    ];
-    mockQueryResult({ data: rows, error: null });
-    const result = await getRevenueStatistics();
-    expect(result.data.thisMonthPaid).toBe(800);
-    expect(result.data.totalPaid).toBe(1000);
-  });
-
-  it('should not count paid payments with no payment_date in thisMonthPaid', async () => {
-    const rows = [
-      { amount: 600, status: 'paid', payment_date: null },
-    ];
-    mockQueryResult({ data: rows, error: null });
-    const result = await getRevenueStatistics();
-    // payment_date is null → not added to thisMonthPaid
-    expect(result.data.thisMonthPaid).toBe(0);
-    // but it IS counted in totalPaid
-    expect(result.data.totalPaid).toBe(600);
-  });
-
-  it('should ignore "cancelled" and "refunded" payments in all totals', async () => {
-    const rows = [
-      { amount: 999, status: 'cancelled', payment_date: thisMonthDate() },
-      { amount: 999, status: 'refunded', payment_date: thisMonthDate() },
-    ];
-    mockQueryResult({ data: rows, error: null });
-    const result = await getRevenueStatistics();
-    expect(result.data).toEqual(emptyStats);
-  });
-
-  it('should handle a mix of all statuses correctly', async () => {
-    const rows = [
-      { amount: 500, status: 'paid', payment_date: thisMonthDate() },
-      { amount: 300, status: 'paid', payment_date: lastMonthDate() },
-      { amount: 200, status: 'pending', payment_date: null },
-      { amount: 100, status: 'partially_paid', payment_date: null },
-      { amount: 400, status: 'cancelled', payment_date: thisMonthDate() },
-    ];
-    mockQueryResult({ data: rows, error: null });
-    const result = await getRevenueStatistics();
-    expect(result.data.totalPaid).toBe(800);
-    expect(result.data.thisMonthPaid).toBe(500);
-    expect(result.data.totalPending).toBe(300);
-    expect(result.error).toBeNull();
-  });
 });
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 // createPayment

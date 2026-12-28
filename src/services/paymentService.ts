@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { toLocalDateString } from '@/lib/formatters';
 import type { Payment, PaymentStatus, Patient } from '@/types';
 
 export type PaymentWithPatient = Payment & {
@@ -71,45 +72,40 @@ export interface RevenueStats {
 }
 
 export async function getRevenueStatistics(): Promise<{ data: RevenueStats; error: string | null }> {
+  const empty: RevenueStats = { totalPaid: 0, totalPending: 0, thisMonthPaid: 0 };
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { data: { totalPaid: 0, totalPending: 0, thisMonthPaid: 0 }, error: 'Not authenticated' };
+  if (!user) return { data: empty, error: 'Not authenticated' };
+
+  // Summed in SQL. Reading every payment row and adding them up here meant
+  // PostgREST's 1000-row cap silently cut the totals short, and because the
+  // query had no ORDER BY the rows it dropped were the most recent ones.
+  const now = new Date();
+  const monthStart = toLocalDateString(new Date(now.getFullYear(), now.getMonth(), 1));
+  const monthEnd = toLocalDateString(new Date(now.getFullYear(), now.getMonth() + 1, 0));
 
   const { data, error } = await supabase
-    .from('payments')
-    .select('amount, status, payment_date')
-    .eq('doctor_id', user.id);
+    .rpc('revenue_statistics', { p_month_start: monthStart, p_month_end: monthEnd })
+    .single();
 
-  if (error) return { data: { totalPaid: 0, totalPending: 0, thisMonthPaid: 0 }, error: error.message };
+  if (error) return { data: empty, error: error.message };
 
-  const stats: RevenueStats = {
-    totalPaid: 0,
-    totalPending: 0,
-    thisMonthPaid: 0,
+  const row = (data ?? {}) as {
+    total_paid: number | string | null;
+    total_pending: number | string | null;
+    this_month_paid: number | string | null;
   };
+  const toNumber = (value: number | string | null | undefined): number => Number(value ?? 0) || 0;
 
-  const now = new Date();
-  const currentMonth = now.getMonth();
-  const currentYear = now.getFullYear();
-
-  for (const payment of data) {
-    if (payment.status === 'paid') {
-      stats.totalPaid += payment.amount;
-      
-      if (payment.payment_date) {
-        const paymentDate = new Date(payment.payment_date);
-        if (paymentDate.getMonth() === currentMonth && paymentDate.getFullYear() === currentYear) {
-          stats.thisMonthPaid += payment.amount;
-        }
-      } else {
-        // If no payment_date, fallback to created_at logic or just ignore.
-      }
-    } else if (payment.status === 'pending' || payment.status === 'partially_paid') {
-      stats.totalPending += payment.amount;
-    }
-  }
-
-  return { data: stats, error: null };
+  return {
+    data: {
+      totalPaid: toNumber(row.total_paid),
+      totalPending: toNumber(row.total_pending),
+      thisMonthPaid: toNumber(row.this_month_paid),
+    },
+    error: null,
+  };
 }
+
 
 // ─── Create a new payment ───────────────────────────────────────
 

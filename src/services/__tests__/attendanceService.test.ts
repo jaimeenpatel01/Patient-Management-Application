@@ -3,6 +3,7 @@
  *
  * Tests cover:
  *   getAttendances    — auth guard, pagination, optional date filter, DB error
+ *   getAttendancesByPatientId — auth guard, patient scoping, ordering, DB error
  *   getAttendanceById — auth guard, found, DB error
  *   createAttendance  — auth guard, injects doctor_id, DB error
  *   updateAttendance  — auth guard, partial update, DB error
@@ -20,6 +21,7 @@ jest.mock('@/lib/supabase', () => {
 
 import {
   getAttendances,
+  getAttendancesByPatientId,
   getAttendanceById,
   createAttendance,
   updateAttendance,
@@ -111,6 +113,69 @@ describe('getAttendances', () => {
     expect(result.error).toBeNull();
     // Assert the correct table was queried
     expect(supabase.from).toHaveBeenCalledWith('attendances');
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// getAttendancesByPatientId
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** The shared chain every query method on the mock records calls against. */
+const queryChain = () => supabase.from() as unknown as Record<string, jest.Mock>;
+
+describe('getAttendancesByPatientId', () => {
+  const PATIENT_ID = 'patient-uuid-001';
+
+  it('should return empty array with auth error when user is not authenticated', async () => {
+    mockGetUser(null);
+    const result = await getAttendancesByPatientId(PATIENT_ID);
+    expect(result).toEqual({ data: [], error: 'Not authenticated' });
+  });
+
+  it('should scope the query to both the doctor and the patient', async () => {
+    mockQueryResult({ data: [], error: null });
+    await getAttendancesByPatientId(PATIENT_ID);
+
+    expect(supabase.from).toHaveBeenCalledWith('attendances');
+    expect(queryChain().eq).toHaveBeenCalledWith('doctor_id', DOCTOR_ID);
+    expect(queryChain().eq).toHaveBeenCalledWith('patient_id', PATIENT_ID);
+  });
+
+  it('should order newest first, by date then time', async () => {
+    mockQueryResult({ data: [], error: null });
+    await getAttendancesByPatientId(PATIENT_ID);
+
+    expect(queryChain().order).toHaveBeenCalledWith('attendance_date', { ascending: false });
+    expect(queryChain().order).toHaveBeenCalledWith('attendance_time', { ascending: false });
+  });
+
+  it('should not paginate — the summary needs the whole history', async () => {
+    mockQueryResult({ data: [], error: null });
+    await getAttendancesByPatientId(PATIENT_ID);
+    expect(queryChain().range).not.toHaveBeenCalled();
+  });
+
+  it('should return every attendance for the patient, past the old 20-row page', async () => {
+    const history = Array.from({ length: 45 }, (_, i) =>
+      makeAttendance({ id: `attendance-uuid-${i}`, patient_id: PATIENT_ID }),
+    );
+    mockQueryResult({ data: history, error: null });
+
+    const result = await getAttendancesByPatientId(PATIENT_ID);
+    expect(result.error).toBeNull();
+    expect(result.data).toHaveLength(45);
+  });
+
+  it('should handle null data from DB gracefully', async () => {
+    mockQueryResult({ data: null, error: null });
+    const result = await getAttendancesByPatientId(PATIENT_ID);
+    expect(result).toEqual({ data: [], error: null });
+  });
+
+  it('should return empty array and error on DB failure', async () => {
+    mockQueryResult({ data: null, error: { message: 'DB timeout' } });
+    const result = await getAttendancesByPatientId(PATIENT_ID);
+    expect(result).toEqual({ data: [], error: 'DB timeout' });
   });
 });
 

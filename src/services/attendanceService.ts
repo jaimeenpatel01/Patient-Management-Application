@@ -25,6 +25,30 @@ export async function getAttendances(date?: string, page = 0, pageSize = 20): Pr
   return { data: (data as Attendance[]) ?? [], error: null };
 }
 
+/**
+ * Every attendance for one patient, newest first.
+ *
+ * Deliberately unpaginated: the patient summary renders and exports a complete
+ * visit history. It used to read the first page of `getAttendances()` and
+ * filter by patient in JS, which truncated the history to whatever days the
+ * doctor's 20 most recent visits across *all* patients happened to cover.
+ */
+export async function getAttendancesByPatientId(patientId: string): Promise<{ data: Attendance[]; error: string | null }> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { data: [], error: 'Not authenticated' };
+
+  const { data, error } = await supabase
+    .from('attendances')
+    .select('*, patient:patients(full_name)')
+    .eq('doctor_id', user.id)
+    .eq('patient_id', patientId)
+    .order('attendance_date', { ascending: false })
+    .order('attendance_time', { ascending: false });
+
+  if (error) return { data: [], error: error.message };
+  return { data: (data as Attendance[]) ?? [], error: null };
+}
+
 export async function getAttendanceById(id: string): Promise<{ data: Attendance | null; error: string | null }> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { data: null, error: 'Not authenticated' };

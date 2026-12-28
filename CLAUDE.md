@@ -17,9 +17,30 @@ eas build --platform android --profile production   # Play Store AAB
 eas build --platform android --profile production --local --non-interactive  # .aab built on this machine (~20 min; writes build-<timestamp>.aab to the repo root, git-ignored)
 ```
 
+**Never start a build without asking about the version first — see below.**
+
 Before finishing a change, run `npm test`, `npm run lint` and `npx tsc --noEmit`.
 
 ### Releasing a new version
+
+> **Always ask before building an APK or AAB.** Before running any `eas build`
+> command — preview APK, production AAB, local or on EAS — stop and ask whether
+> to bump the version. Show the current `expo.version` from `app.json` and offer
+> the obvious next patch, e.g. *"app.json is on 2.5.1. Bump to 2.5.2, or build
+> as-is?"* Don't assume, and don't start the build first and mention it after.
+> Forgetting the bump is easy and only shows up once the artifact is uploaded
+> and Play Console rejects it, or worse, accepts a build the update prompt
+> can't tell apart from the last one. Building the same version deliberately is
+> fine — rebuilding an artifact, testing locally — but it should be a stated
+> choice, not an oversight.
+>
+> **When a build finishes, hand over the Play Console text with it.** Give the
+> release name and the "What's new" notes ready to paste, without being asked.
+> Write them for physiotherapists using the app — what changed for them — not
+> as a developer changelog: no file names, migrations or internals. Play
+> Console caps release notes at 500 characters per language, and the app ships
+> `en` and `hi`, so supply both.
+
 
 1. Bump `expo.version` in `app.json` (e.g. `2.4.1` → `2.5.0`) and update `APP_VERSION` in `src/constants/options.ts` to match (it's hard-coded and shown on the About screen). Commit both. Every release needs a higher version than the last one shipped, or the update prompt can't tell builds apart. `eas.json` uses `appVersionSource: "remote"` + `autoIncrement`, so EAS bumps the Android `versionCode` itself; it does not bump `version`. `package.json`'s `version` is unused; ignore it.
 2. Build the `.aab` (command above) and upload it in Play Console (internal testing or production) with release notes.
@@ -134,6 +155,7 @@ Online-only, so these screens use plain services: documents, profile and avatar,
 
 Plain services (`src/services/`) are the only code besides `syncEngine` that should call Supabase directly:
 - `patientService.ts`: CRUD. `deletePatient` is a soft delete (`is_active = false`).
+  - `getPatientsPage(status, page, pageSize)` is one slice; `getPatients(status)` is every patient and **pages internally** so the row cap can't truncate it. Screens rendering a long list should move to the former.
 - `appointmentService.ts`: series + occurrences.
   - `createAppointmentSeries` generates occurrences with `src/lib/recurrence.ts`.
   - Ongoing series use a 90-day window that `topUpSeriesIfNeeded` extends, called when the Appointments tab gains focus.
@@ -142,11 +164,12 @@ Plain services (`src/services/`) are the only code besides `syncEngine` that sho
   - `cancelAppointmentSeries` deletes the series' scheduled and cancelled occurrences.
   - `appointment/add` reads the form back in plain English through `buildAppointmentPlan` (`src/lib/appointmentPlan.ts`), which runs the same `computeOccurrenceDates` the save does — so the card's count and end date are the ones the series will really get, and new recurrence options must be taught to both.
 - `attendanceService.ts`: CRUD on `attendances` (visits that happened; no status). Paginated.
-- `paymentService.ts`: paginated list with status and date filters, revenue stats.
+  - `getAttendancesByPatientId` is the unpaginated per-patient history, for the patient summary. The summary used to read the first page of `getAttendances()` and filter by patient in JS, which truncated the history to whatever days the doctor's 20 most recent visits happened to cover.
+- `paymentService.ts`: paginated list with status and date filters. `getRevenueStatistics` is a single `revenue_statistics` RPC — see **Aggregate in SQL** below.
 - `medicalService.ts`: consultations, diagnoses, treatments.
 - `documentService.ts`: uploads to the private `medical_documents` bucket and opens files via signed URLs.
 - `profileService.ts`: profile update and avatar upload. Avatars go to the public `avatars` bucket, with a unique file name per upload to bust caches.
-- `dashboardService.ts`: dashboard stats (daily/weekly/monthly computed; the UI shows only overview counts and monthly payments) plus the reports queries.
+- `dashboardService.ts`: dashboard stats (daily/weekly/monthly; the UI shows only overview counts and monthly payments) plus the reports queries. The payment windows, revenue trend and retention figures come from RPCs — see **Aggregate in SQL** below.
 - `appSettingsService.ts`: reads the singleton `app_settings` row.
 
 Functions return `{ data, error }` with `error` as a readable string (`null` on success). There are a few exceptions:
@@ -155,6 +178,19 @@ Functions return `{ data, error }` with `error` as a readable string (`null` on 
 - `getDocumentUrl` returns `{ url, error }`.
 
 `src/services/offline/index.ts` doesn't re-export the appointments module (import it directly), and `wrappers.ts` is unused.
+
+### Aggregate in SQL, never in the client
+
+**PostgREST caps every response at `db-max-rows` — 1000 by default — silently and with no error.** It applies to an explicit `.range()` too, so a bigger page size buys nothing. An unordered `SELECT` comes back in physical (insertion) order, so the rows the cap drops are the *newest* ones.
+
+This silently broke every total on the dashboard: the code selected all payments and summed them in JS, so past 1000 payments "collected this month" drifted toward zero while the historical totals froze. Migration `019_dashboard_aggregates.sql` moved those sums into SQL — `dashboard_payment_stats`, `revenue_statistics`, `revenue_trend`, `patient_retention_stats`. Each returns one row, so the cap cannot apply, and the payload went from ~161 KB to ~100 bytes (both tabs refetch on every focus).
+
+Rules for new code:
+- **Never fetch rows to count or sum them.** Add an RPC. They are `STABLE`, `SECURITY INVOKER` (so RLS still applies) with an explicit `doctor_id = auth.uid()` predicate for the index.
+- Date windows are passed in as parameters, because the daily/weekly/monthly ranges are relative to the **device's** local day and the server doesn't know it.
+- Numerics can arrive as JSON strings; coerce with `Number()`.
+- A query that must return many rows has to **page** until a short page arrives — see `getPatients` and `fetchAllRows` in `profile/data-export.tsx`. The export used a page size of 5000, which returned 1000 rows and produced a quietly incomplete file; it now pages and tells the user if it hits its 20,000-row ceiling.
+- The date-bounded reports (`getAttendanceInsights`, `getTopDiagnoses`) still aggregate client-side. They're safe only because their windows are a month or three; don't widen one without converting it.
 
 ### Appointment history and retention
 
@@ -175,6 +211,15 @@ The Appointments tab is two segments, not one endless list, because an unbounded
 - If the settings can't be fetched, no prompt is shown; a backend problem never locks users out.
 
 Version comparison is in `src/lib/version.ts`. Manage the values from the admin portal, not SQL.
+
+### Launch splash
+
+**The logo appears exactly once at launch, and it belongs to the JS splash.** `src/components/SplashScreen.tsx` is the only thing that draws it; the native splash is a bare colour.
+
+- `app.json`'s `expo-splash-screen` config points `image` at `assets/images/splash-blank.png`, a 64×64 fully transparent PNG. **Don't "simplify" that by deleting `image`.** `@expo/prebuild-config`'s `addSplashScreenStyle` writes `windowSplashScreenAnimatedIcon` → `@drawable/splashscreen_logo` into `styles.xml` unconditionally, but the drawable is only generated when `image` is set and no default ships with `expo-splash-screen` — so dropping the key leaves a dangling resource reference and AAPT fails the Android build. With a transparent image the plugin composites it onto a 288dp canvas filled with `backgroundColor`, i.e. an invisible square.
+- The splash `backgroundColor` values **must stay equal to `Colors.background`** in both palettes (`#F8FAFC` light, `#050707` dark). That equality is the whole trick: the native splash and the first frame of the JS splash are the same flat colour, so the hand-off has no visible seam and the entrance animation reads as the first and only thing that happens.
+- Android resolves the `-night` splash colour from the **OS** scheme, which the native layer reads before JS boots. A user who overrides the app to Light while the OS is Dark (or vice versa) therefore sees the background change at the hand-off. Unavoidable with a static native splash; `'system'` is the default mode, so the common case matches.
+- `ThemedRoot` holds the native splash until `isThemeReady`, then passes `start` to `AnimatedSplash` once `hideAsync()` settles. The component is mounted from the first render but idle until then — without the gate its entrance would burn the AsyncStorage read and the user would catch it mid-flight, logo already half scaled up.
 
 ### State management
 
@@ -276,7 +321,7 @@ Schema changes:
 - Prod has no recorded migration history, so apply SQL there through Studio, not `db push`.
 
 Known schema issues (don't copy these patterns):
-- `016_*` and `017_*` each have two files sharing a version number. The next unused number is `019`.
+- `016_*` and `017_*` each have two files sharing a version number. The next unused number is `020`.
 - `delete_user()` from 009 is a `SECURITY DEFINER` RPC without `REVOKE`. The app doesn't use it.
 - No migration defines storage policies for `medical_documents`.
 - The DB allows gender values 'other' and 'prefer_not_to_say', but the TS `Gender` type is only 'male' | 'female'.

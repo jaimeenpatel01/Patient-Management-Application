@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { View, Text, SectionList, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
 import { useRouter, useFocusEffect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -99,26 +99,40 @@ export default function AttendanceScreen() {
   const [filterDate, setFilterDate] = useState<Date | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
 
+  // Single-flight lock, same as the Payments tab. The boolean state guards
+  // below settle a render too late: on re-focus `isLoading` is already false
+  // while the page-0 refetch is still in flight, so SectionList's onEndReached
+  // could fire a page-1 request alongside it and the two would resolve in
+  // either order — appending page 1 onto a list page 0 then replaced.
+  const isFetchingRef = useRef(false);
+
   const loadAttendances = useCallback(async (pageNumber = 0, refresh = false, targetDate = filterDate) => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
+
     if (pageNumber > 0) setIsLoadingMore(true);
-    
+
     // Format date as YYYY-MM-DD for backend
     let formattedDate = undefined;
     if (targetDate) {
       formattedDate = toLocalDateString(targetDate);
     }
 
-    const { data } = await getAttendances(formattedDate, pageNumber, PAGE_SIZE);
-    
-    if (refresh || pageNumber === 0) {
-      setAttendances(data || []);
-    } else {
-      setAttendances(prev => [...prev, ...(data || [])]);
+    try {
+      const { data } = await getAttendances(formattedDate, pageNumber, PAGE_SIZE);
+
+      if (refresh || pageNumber === 0) {
+        setAttendances(data || []);
+      } else {
+        setAttendances(prev => [...prev, ...(data || [])]);
+      }
+
+      setHasMore((data?.length || 0) >= PAGE_SIZE);
+      setPage(pageNumber);
+    } finally {
+      setIsLoadingMore(false);
+      isFetchingRef.current = false;
     }
-    
-    setHasMore((data?.length || 0) >= PAGE_SIZE);
-    setPage(pageNumber);
-    setIsLoadingMore(false);
   }, [filterDate]);
 
   useFocusEffect(

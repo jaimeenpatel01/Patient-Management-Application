@@ -151,6 +151,30 @@ export async function upsertIntoRelation<T extends { id: string }>(
   }
 }
 
+// ─── Remove a record from a relation list ─────────────────────────────────────
+
+export async function removeFromRelation<T extends { id: string }>(
+  entity: string,
+  fk: string,
+  fkValue: string,
+  id: string,
+): Promise<void> {
+  try {
+    const existing = await getRelation<T>(entity, fk, fkValue);
+    // A missing relation list means "not cached", not "empty" — leave it alone
+    // so it isn't mistaken for a complete list on the next read.
+    if (existing === null) return;
+    await setRelation(
+      entity,
+      fk,
+      fkValue,
+      existing.filter((r) => r.id !== id),
+    );
+  } catch {
+    // Silently fail
+  }
+}
+
 // ─── Clear everything on logout ────────────────────────────────────────────────
 
 export async function clearAll(): Promise<void> {

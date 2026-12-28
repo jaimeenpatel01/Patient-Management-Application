@@ -5,7 +5,8 @@
  * Each test controls what the mock query chain resolves to via helper functions.
  *
  * Tests cover:
- *   getPatients      — auth guard, status filter variants, DB error path
+ *   getPatients      — auth guard, status filter variants, DB error path, internal paging
+ *   getPatientsPage  — auth guard, status scoping, range pagination
  *   searchPatients   — auth guard, happy path, DB error
  *   getPatientById   — auth guard, found, DB error
  *   createPatient    — auth guard, injects doctor_id, DB error
@@ -24,6 +25,7 @@ jest.mock('@/lib/supabase', () => {
 
 import {
   getPatients,
+  getPatientsPage,
   searchPatients,
   getPatientById,
   createPatient,
@@ -120,6 +122,69 @@ describe('getPatients', () => {
     const result = await getPatients('all');
     expect(result.error).toBeNull();
     expect(result.data).toHaveLength(2);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// getPatientsPage / getPatients paging
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** The shared chain every query method on the mock records calls against. */
+const patientChain = () => supabase.from() as unknown as Record<string, jest.Mock>;
+
+describe('getPatientsPage', () => {
+  it('should return empty array with auth error when user is not authenticated', async () => {
+    mockGetUser(null);
+    const result = await getPatientsPage('active', 0, 20);
+    expect(result).toEqual({ data: [], error: 'Not authenticated' });
+  });
+
+  it('should request the requested slice', async () => {
+    mockQueryResult({ data: [], error: null });
+    await getPatientsPage('all', 2, 20);
+    expect(patientChain().range).toHaveBeenCalledWith(40, 59);
+  });
+
+  it('should scope to active patients only when asked', async () => {
+    mockQueryResult({ data: [], error: null });
+    await getPatientsPage('active', 0, 20);
+    expect(patientChain().eq).toHaveBeenCalledWith('is_active', true);
+  });
+
+  it('should return empty array and error on DB failure', async () => {
+    mockQueryResult({ data: null, error: { message: 'DB timeout' } });
+    const result = await getPatientsPage('all', 0, 20);
+    expect(result).toEqual({ data: [], error: 'DB timeout' });
+  });
+});
+
+describe('getPatients paging', () => {
+  it('should stop after one request when the first page is short', async () => {
+    mockQueryResult({ data: [makePatient(), makePatient({ id: 'p2' })], error: null });
+    const result = await getPatients('all');
+
+    expect(result.data).toHaveLength(2);
+    expect(supabase.from).toHaveBeenCalledTimes(1);
+  });
+
+  it('should keep paging while each page comes back full, so the 1000-row cap cannot truncate', async () => {
+    // Every page is full, which is what a >1000-patient account looks like.
+    const fullPage = Array.from({ length: 1000 }, (_, i) => makePatient({ id: `p-${i}` }));
+    mockQueryResult({ data: fullPage, error: null });
+
+    const result = await getPatients('all');
+
+    // More than one request was made — the old code issued exactly one and
+    // silently lost everyone past the 1000th name.
+    expect(supabase.from.mock.calls.length).toBeGreaterThan(1);
+    // ...and the runaway guard still bounds it.
+    expect(result.data.length).toBe(20000);
+  });
+
+  it('should surface a DB error instead of returning a partial list', async () => {
+    mockQueryResult({ data: null, error: { message: 'DB timeout' } });
+    const result = await getPatients('all');
+    expect(result).toEqual({ data: [], error: 'DB timeout' });
   });
 });
 

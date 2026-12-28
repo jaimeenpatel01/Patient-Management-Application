@@ -3,7 +3,24 @@ import type { Patient } from '@/types';
 
 // ─── Fetch all patients for the current doctor ────────────────
 
-export async function getPatients(status: 'active' | 'inactive' | 'all' = 'active'): Promise<{ data: Patient[]; error: string | null }> {
+/**
+ * PostgREST caps any single response at `db-max-rows` (1000 by default) with no
+ * error, so one unbounded request silently dropped every patient past the
+ * 1000th name alphabetically.
+ */
+const MAX_ROWS_PER_REQUEST = 1000;
+
+/** Hard stop, so a paging loop can never run away. */
+const MAX_PATIENTS = 20000;
+
+export type PatientStatusFilter = 'active' | 'inactive' | 'all';
+
+/** One page of patients, ordered by name. */
+export async function getPatientsPage(
+  status: PatientStatusFilter = 'active',
+  page = 0,
+  pageSize = 20,
+): Promise<{ data: Patient[]; error: string | null }> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { data: [], error: 'Not authenticated' };
 
@@ -18,10 +35,33 @@ export async function getPatients(status: 'active' | 'inactive' | 'all' = 'activ
     query = query.eq('is_active', false);
   }
 
-  const { data, error } = await query.order('full_name', { ascending: true });
+  const from = page * pageSize;
+  const { data, error } = await query
+    .order('full_name', { ascending: true })
+    .range(from, from + pageSize - 1);
 
   if (error) return { data: [], error: error.message };
   return { data: (data as Patient[]) ?? [], error: null };
+}
+
+/**
+ * Every patient, for callers that genuinely need the whole set — the offline
+ * cache warm-up, the exports and the patient pickers. Pages internally so the
+ * 1000-row cap cannot truncate the result. Screens that render a long list
+ * should use getPatientsPage instead.
+ */
+export async function getPatients(status: PatientStatusFilter = 'active'): Promise<{ data: Patient[]; error: string | null }> {
+  const all: Patient[] = [];
+
+  for (let page = 0; all.length < MAX_PATIENTS; page++) {
+    const { data, error } = await getPatientsPage(status, page, MAX_ROWS_PER_REQUEST);
+    if (error) return { data: [], error };
+
+    all.push(...data);
+    if (data.length < MAX_ROWS_PER_REQUEST) break;
+  }
+
+  return { data: all, error: null };
 }
 
 // ─── Search patients by name or phone ─────────────────────────
@@ -35,7 +75,7 @@ export async function searchPatients(query: string): Promise<{ data: Patient[]; 
     .select('*')
     .eq('doctor_id', user.id)
     .eq('is_active', true)
-    .or(`full_name.ilike.%${query}%,phone.ilike.%${query}%,email.ilike.%${query}%`)
+    .or(`full_name.ilike.%${query}%,phone.ilike.%${query}%`)
     .order('full_name', { ascending: true });
 
   if (error) return { data: [], error: error.message };
