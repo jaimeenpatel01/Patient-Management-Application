@@ -12,9 +12,36 @@ import { useAlert } from '@/contexts/AlertContext';
 import { dataExportFileName, type ExportDataset } from '@/lib/exportFileName';
 import { sharePdf } from '@/lib/pdfExport';
 
-// A page size large enough to pull every row in one request for a single-doctor
-// dataset. Export is a best-effort, online-only action (see summary).
-const EXPORT_PAGE_SIZE = 5000;
+// PostgREST caps any single response at `db-max-rows` (1000 by default) and
+// says nothing about it, so the old 5000 page size simply returned 1000 rows
+// and produced a quietly incomplete export. Page at the cap instead and keep
+// going until a short page arrives.
+const EXPORT_PAGE_SIZE = 1000;
+
+/** Hard stop, so one export can't pull an unbounded amount over mobile data. */
+const EXPORT_MAX_ROWS = 20000;
+
+type Page<T> = { data: T[]; error: string | null };
+
+/** Read every page until the rows run out or EXPORT_MAX_ROWS is reached. */
+async function fetchAllRows<T>(
+  fetchPage: (page: number, pageSize: number) => Promise<Page<T>>,
+): Promise<{ rows: T[]; truncated: boolean; error: string | null }> {
+  const rows: T[] = [];
+
+  for (let page = 0; ; page++) {
+    const { data, error } = await fetchPage(page, EXPORT_PAGE_SIZE);
+    if (error) return { rows, truncated: false, error };
+
+    const batch = data ?? [];
+    rows.push(...batch);
+
+    if (batch.length < EXPORT_PAGE_SIZE) return { rows, truncated: false, error: null };
+    if (rows.length >= EXPORT_MAX_ROWS) {
+      return { rows: rows.slice(0, EXPORT_MAX_ROWS), truncated: true, error: null };
+    }
+  }
+}
 
 type ExportKind = ExportDataset;
 type ExportFormat = 'csv' | 'pdf';
@@ -110,6 +137,13 @@ export default function DataExportScreen() {
   const { showAlert } = useAlert();
   const [loadingKey, setLoadingKey] = useState<string | null>(null);
 
+  /** An export that hit the row ceiling must say so rather than look complete. */
+  const notifyTruncated = (label: string) =>
+    showAlert(
+      'Partial Export',
+      `This file holds the most recent ${EXPORT_MAX_ROWS.toLocaleString()} ${label} records. Older records were not included.`,
+    );
+
   const handleExportPatients = async (format: ExportFormat) => {
     const key = `patients-${format}`;
     setLoadingKey(key);
@@ -146,7 +180,9 @@ export default function DataExportScreen() {
     const key = `payments-${format}`;
     setLoadingKey(key);
     try {
-      const { data, error } = await getPayments(0, EXPORT_PAGE_SIZE);
+      const { rows: data, truncated, error } = await fetchAllRows((page, pageSize) =>
+        getPayments(page, pageSize),
+      );
       if (error) throw new Error(error);
 
       const headers = ['Patient', 'Amount', 'Type', 'Method', 'Status', 'Payment Date', 'Notes'];
@@ -165,6 +201,8 @@ export default function DataExportScreen() {
       } else {
         await shareAsPdf('payments', 'Payments Export', headers, rows);
       }
+
+      if (truncated) notifyTruncated('payments');
     } catch (err: any) {
       showAlert('Export Failed', err?.message || 'Could not export payments.');
     } finally {
@@ -176,7 +214,9 @@ export default function DataExportScreen() {
     const key = `attendance-${format}`;
     setLoadingKey(key);
     try {
-      const { data, error } = await getAttendances(undefined, 0, EXPORT_PAGE_SIZE);
+      const { rows: data, truncated, error } = await fetchAllRows((page, pageSize) =>
+        getAttendances(undefined, page, pageSize),
+      );
       if (error) throw new Error(error);
 
       const headers = ['Patient', 'Date', 'Time', 'Notes'];
@@ -192,6 +232,8 @@ export default function DataExportScreen() {
       } else {
         await shareAsPdf('attendance', 'Attendance Export', headers, rows);
       }
+
+      if (truncated) notifyTruncated('attendance');
     } catch (err: any) {
       showAlert('Export Failed', err?.message || 'Could not export attendance.');
     } finally {
