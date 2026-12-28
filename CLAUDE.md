@@ -176,6 +176,15 @@ The Appointments tab is two segments, not one endless list, because an unbounded
 
 Version comparison is in `src/lib/version.ts`. Manage the values from the admin portal, not SQL.
 
+### Launch splash
+
+**The logo appears exactly once at launch, and it belongs to the JS splash.** `src/components/SplashScreen.tsx` is the only thing that draws it; the native splash is a bare colour.
+
+- `app.json`'s `expo-splash-screen` config points `image` at `assets/images/splash-blank.png`, a 64×64 fully transparent PNG. **Don't "simplify" that by deleting `image`.** `@expo/prebuild-config`'s `addSplashScreenStyle` writes `windowSplashScreenAnimatedIcon` → `@drawable/splashscreen_logo` into `styles.xml` unconditionally, but the drawable is only generated when `image` is set and no default ships with `expo-splash-screen` — so dropping the key leaves a dangling resource reference and AAPT fails the Android build. With a transparent image the plugin composites it onto a 288dp canvas filled with `backgroundColor`, i.e. an invisible square.
+- The splash `backgroundColor` values **must stay equal to `Colors.background`** in both palettes (`#F8FAFC` light, `#050707` dark). That equality is the whole trick: the native splash and the first frame of the JS splash are the same flat colour, so the hand-off has no visible seam and the entrance animation reads as the first and only thing that happens.
+- Android resolves the `-night` splash colour from the **OS** scheme, which the native layer reads before JS boots. A user who overrides the app to Light while the OS is Dark (or vice versa) therefore sees the background change at the hand-off. Unavoidable with a static native splash; `'system'` is the default mode, so the common case matches.
+- `ThemedRoot` holds the native splash until `isThemeReady`, then passes `start` to `AnimatedSplash` once `hideAsync()` settles. The component is mounted from the first render but idle until then — without the gate its entrance would burn the AsyncStorage read and the user would catch it mid-flight, logo already half scaled up.
+
 ### State management
 
 React Contexts only (no Redux/Zustand), in `src/contexts/`:

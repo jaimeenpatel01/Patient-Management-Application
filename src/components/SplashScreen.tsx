@@ -18,6 +18,11 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 //  ─────────────
 //  Animated JS splash that sits on top of the app after the native splash hides.
 //  Plays entrance animations, holds briefly, then fades out via `onFinished`.
+//
+//  This is the ONLY place the logo appears at launch. The native splash
+//  (`expo-splash-screen` in app.json) is deliberately image-less and painted the
+//  same colour as this screen's background, so the hand-off is invisible and the
+//  user sees the mark exactly once — see the Splash section in CLAUDE.md.
 // ════════════════════════════════════════════════════════════════════════════════
 
 interface SplashScreenProps {
@@ -25,11 +30,14 @@ interface SplashScreenProps {
   onFinished: () => void;
   /** How long (ms) to hold the completed splash before fading out. Default 800. */
   holdDuration?: number;
+  /** Gates the entrance sequence until the native splash has actually gone. */
+  start?: boolean;
 }
 
 export default function SplashScreen({
   onFinished,
   holdDuration = 500,
+  start = true,
 }: SplashScreenProps) {
   const { styles } = useStyles();
   // ── Animations ──────────────────────────────────────────────────────────────
@@ -51,6 +59,13 @@ export default function SplashScreen({
   const cross4Opacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    // This component is mounted from the first render, i.e. while the native
+    // splash is still covering it, so the sequence waits to be released. Left
+    // to run on mount it would burn however long the theme preference takes to
+    // read off disk, and the one entrance the user actually sees would start
+    // mid-flight — the logo already half scaled up.
+    if (!start) return;
+
     // Staggered entrance sequence
     Animated.sequence([
       // 1. Logo bounces in
@@ -139,7 +154,7 @@ export default function SplashScreen({
       Animated.timing(cross3Opacity, { toValue: 0.22, duration: 600, useNativeDriver: true }),
       Animated.timing(cross4Opacity, { toValue: 0.15, duration: 600, useNativeDriver: true }),
     ]).start();
-  }, []);
+  }, [start]);
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: containerOpacity, zIndex: 999 }]}>
