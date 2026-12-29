@@ -64,10 +64,14 @@ function AuthRedirects() {
       return;
     }
 
-    const isGoogleUser = session.user.app_metadata?.provider === 'google';
+    // Email/password signup collects full name and phone up front. Every OAuth
+    // provider skips that form, and none of them reliably hands back a phone
+    // number — Apple's ID token carries no name at all past the first-ever
+    // authorization, either — so any OAuth user needs the same profile gate.
+    const isOAuthUser = session.user.app_metadata?.provider !== 'email';
     const isProfileComplete = profile && profile.phone;
 
-    if (isGoogleUser && !isProfileComplete) {
+    if (isOAuthUser && !isProfileComplete) {
       if (segments[1] !== 'complete-profile') {
         router.replace('/(auth)/complete-profile');
       }

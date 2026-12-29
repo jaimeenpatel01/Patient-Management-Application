@@ -5,6 +5,7 @@ import {
   TouchableOpacity,
   Image,
   Dimensions,
+  Platform,
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { router } from 'expo-router';
@@ -17,6 +18,11 @@ import { Input } from '@/components/ui/Input';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+
+const GOOGLE_SIGN_IN_ENABLED = true;
+// App Store guideline 4.8: Sign in with Apple only where Apple's own native
+// module exists, i.e. iOS — and it must appear wherever Google's does.
+const APPLE_SIGN_IN_ENABLED = Platform.OS === 'ios';
 
 /** Decorative "+" cross element */
 function CrossMark({ style }: { style?: object }) {
@@ -32,7 +38,7 @@ function CrossMark({ style }: { style?: object }) {
 export default function LoginScreen() {
   const { Colors, styles } = useStyles();
   const { t } = useTranslation();
-  const { signIn, signInWithGoogle } = useAuth();
+  const { signIn, signInWithGoogle, signInWithApple } = useAuth();
   const { showToast } = useToast();
 
   const [email, setEmail] = useState('');
@@ -40,7 +46,8 @@ export default function LoginScreen() {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  const [showEmailForm, setShowEmailForm] = useState(false);
+  const [isAppleLoading, setIsAppleLoading] = useState(false);
+  const [showEmailForm, setShowEmailForm] = useState(!GOOGLE_SIGN_IN_ENABLED);
 
   const validateForm = (): boolean => {
     if (!email.trim()) {
@@ -81,6 +88,14 @@ export default function LoginScreen() {
     setIsGoogleLoading(true);
     const result = await signInWithGoogle();
     setIsGoogleLoading(false);
+    if (result.error) showToast(result.error, 'error');
+  };
+
+  const handleAppleSignIn = async () => {
+    setError('');
+    setIsAppleLoading(true);
+    const result = await signInWithApple();
+    setIsAppleLoading(false);
     if (result.error) showToast(result.error, 'error');
   };
 
@@ -186,33 +201,60 @@ export default function LoginScreen() {
             </TouchableOpacity>
           )}
 
-          {/* Divider */}
-          <View style={styles.dividerContainer}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>{t('login.orContinueWith')}</Text>
-            <View style={styles.dividerLine} />
-          </View>
+          {(GOOGLE_SIGN_IN_ENABLED || APPLE_SIGN_IN_ENABLED) && (
+            <>
+              {/* Divider */}
+              <View style={styles.dividerContainer}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>{t('login.orContinueWith')}</Text>
+                <View style={styles.dividerLine} />
+              </View>
 
-          {/* Google Sign-In Button */}
-          <TouchableOpacity
-            style={[styles.googleButton, isGoogleLoading && styles.googleButtonDisabled]}
-            onPress={handleGoogleSignIn}
-            disabled={isGoogleLoading || isLoading}
-            activeOpacity={0.7}
-          >
-            {isGoogleLoading ? (
-              <Text style={styles.googleButtonText}>{t('login.signingIn')}</Text>
-            ) : (
-              <>
-                <Image
-                  source={require('@/assets/images/google-icon.png')}
-                  style={styles.googleIconImage}
-                  resizeMode="contain"
-                />
-                <Text style={styles.googleButtonText}>{t('login.signInWithGoogle')}</Text>
-              </>
-            )}
-          </TouchableOpacity>
+              {GOOGLE_SIGN_IN_ENABLED && (
+                <TouchableOpacity
+                  style={[styles.googleButton, isGoogleLoading && styles.googleButtonDisabled]}
+                  onPress={handleGoogleSignIn}
+                  disabled={isGoogleLoading || isLoading || isAppleLoading}
+                  activeOpacity={0.7}
+                >
+                  {isGoogleLoading ? (
+                    <Text style={styles.googleButtonText}>{t('login.signingIn')}</Text>
+                  ) : (
+                    <>
+                      <Image
+                        source={require('@/assets/images/google-icon.png')}
+                        style={styles.googleIconImage}
+                        resizeMode="contain"
+                      />
+                      <Text style={styles.googleButtonText}>{t('login.signInWithGoogle')}</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              )}
+
+              {APPLE_SIGN_IN_ENABLED && (
+                <TouchableOpacity
+                  style={[
+                    styles.googleButton,
+                    GOOGLE_SIGN_IN_ENABLED && styles.secondSignInButton,
+                    isAppleLoading && styles.googleButtonDisabled,
+                  ]}
+                  onPress={handleAppleSignIn}
+                  disabled={isAppleLoading || isLoading || isGoogleLoading}
+                  activeOpacity={0.7}
+                >
+                  {isAppleLoading ? (
+                    <Text style={styles.googleButtonText}>{t('login.signingIn')}</Text>
+                  ) : (
+                    <>
+                      <Ionicons name="logo-apple" size={22} color={Colors.text} />
+                      <Text style={styles.googleButtonText}>{t('login.signInWithApple')}</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              )}
+            </>
+          )}
 
           <View style={styles.signupContainer}>
             <Text style={styles.signupText}>{t('login.noAccount')}</Text>
@@ -392,6 +434,9 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
   },
   googleButtonDisabled: {
     opacity: 0.6,
+  },
+  secondSignInButton: {
+    marginTop: Spacing.md,
   },
   googleIconImage: {
     width: 24,
