@@ -16,7 +16,6 @@ import { useToast } from '@/contexts/ToastContext';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
-import { DebugSupabase } from '@/components/DebugSupabase'; // TEMPORARY — remove with the panel below
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -135,9 +134,6 @@ export default function LoginScreen() {
           <Text style={styles.appName}>{t('login.appName')}</Text>
           <Text style={styles.appTagline}>{t('login.appTagline')}</Text>
         </View>
-
-        {/* TEMPORARY diagnostic — remove once the TestFlight apikey issue is resolved */}
-        <DebugSupabase />
 
         {/* Login Form */}
         <View style={styles.formCard}>
