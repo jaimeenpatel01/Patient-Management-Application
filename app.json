@@ -8,7 +8,12 @@
     "scheme": "doctor-management-app",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/images/icon.png"
+      "icon": "./assets/images/icon.png",
+      "bundleIdentifier": "com.drketuphysio.doctor",
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "icon": "./assets/images/icon.png",
@@ -38,8 +43,22 @@
         }
       ],
       "@react-native-community/datetimepicker",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "PhysioDesk uses your photo library so you can set a profile picture and attach patient documents such as prescriptions and reports.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
       "expo-font",
-      "@react-native-google-signin/google-signin",
+      "expo-apple-authentication",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.14734276744-2ht8q68bu1lmp50f51f4gur6qchovpvt"
+        }
+      ],
       [
         "expo-build-properties",
         {
@@ -48,7 +67,8 @@
             "enableShrinkResourcesInReleaseBuilds": true
           }
         }
-      ]
+      ],
+      "./plugins/withPodfilePrivacyDeploymentTargetFix.js"
     ],
     "experiments": {
       "typedRoutes": true,

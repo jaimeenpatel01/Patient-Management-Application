@@ -51,15 +51,41 @@ Before finishing a change, run `npm test`, `npm run lint` and `npx tsc --noEmit`
 
 CI: pushing a `v*` tag runs `.github/workflows/release.yml`, which builds the `preview` APK on EAS and attaches it to a GitHub Release (needs the `EXPO_TOKEN` secret).
 
+### iOS
+
+Android is still the shipped platform; iOS is set up but not released. The App Store Connect record exists under bundle ID `com.drketuphysio.doctor`, which matches the Android package.
+
+```bash
+eas build --platform ios --profile preview      # simulator .app, no Apple signing needed
+eas build --platform ios --profile production   # signed .ipa for TestFlight / App Store
+eas submit --platform ios --latest
+```
+
+`/ios` is git-ignored like `/android` — this project uses CNG, so **all iOS config lives in `app.json`, never in a checked-in Xcode project.** Run `npx expo prebuild -p ios` to regenerate it; anything hand-edited inside `ios/` is lost on the next prebuild.
+
+What `app.json`'s `ios` block sets and why:
+- `supportsTablet: false` → `TARGETED_DEVICE_FAMILY = 1`. The UI is portrait-only phone layout, and shipping as iPad-compatible would mean iPad screenshots and iPad review.
+- `config.usesNonExemptEncryption: false` → `ITSAppUsesNonExemptEncryption` in Info.plist. Without it, every TestFlight upload stops and asks the export-compliance question by hand.
+- The `expo-image-picker` plugin supplies `NSPhotoLibraryUsageDescription`. Only the photo library is used (`launchImageLibraryAsync` in `profile/personal-info`, `patient/[id]/add-document`, `(auth)/complete-profile`) — there is no `launchCameraAsync` call, so `cameraPermission` and `microphonePermission` are `false` on purpose. Don't add usage strings for permissions the app never requests; App Review asks what they are for.
+
+**Google Sign-In works on iOS.** The iOS OAuth client lives in the same Google Cloud project as the web client, its reversed client ID is the `iosUrlScheme` in the `@react-native-google-signin/google-signin` plugin config, and `ensureGoogleSigninConfigured()` passes `iosClientId` alongside `webClientId` (`EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`). Keep passing `webClientId` too — it is what makes Google issue an ID token whose audience is the web client, which is what Supabase validates.
+
+**Sign in with Apple ships alongside it, not instead of it.** App Store guideline 4.8 requires Apple's own sign-in wherever a third-party social login is offered, with equal prominence — so `GOOGLE_SIGN_IN_ENABLED` and `APPLE_SIGN_IN_ENABLED` in `(auth)/login.tsx` must not be changed independently; Apple is `Platform.OS === 'ios'` and Google is unconditional. `signInWithApple()` in `AuthContext` calls `expo-apple-authentication`'s `signInAsync`, then `supabase.auth.signInWithIdToken({ provider: 'apple', ... })`. Unlike Google's ID token, Apple's carries no name — `signInWithApple` backfills `profiles.full_name` from `credential.fullName`, but only on the user's very first-ever authorization, which is the one time Apple returns it. The Apple entitlement (`com.apple.developer.applesignin`) is written by the `expo-apple-authentication` plugin in `app.json`'s `plugins` array, not by anything in the `ios` block.
+
+The redirect to `/complete-profile` in `src/app/_layout.tsx` checks `app_metadata.provider !== 'email'`, not `=== 'google'` — it has to catch Apple too, since Apple's token has no phone number either and the form collects both name and phone.
+
+Also note the `production` profile in `eas.json` carries no `env` block. Local Android production builds read `.env.production`, which EAS's servers don't have, so a cloud iOS production build needs the four `EXPO_PUBLIC_*` values set as EAS environment variables or the app throws at startup.
+
 ### Environment variables
 
 Read only in `src/lib/supabase.ts`. The app throws at startup if the first two are missing.
 ```
 EXPO_PUBLIC_SUPABASE_URL=
 EXPO_PUBLIC_SUPABASE_ANON_KEY=
-EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=   # Google Sign-In
+EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=   # Google Sign-In (both platforms)
+EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=   # Google Sign-In (iOS only)
 ```
-- All `.env*` files are git-ignored. `.env.local` is dev and `.env.production` is for local production builds; `eas.json`'s `preview` profile carries the same three values inline.
+- All `.env*` files are git-ignored. `.env.local` is dev and `.env.production` is for local production builds; `eas.json`'s `preview` and `production` profiles carry the same four values inline.
 - `EXPO_PUBLIC_*` values are bundled into the app, so only public values go there. Never put a service-role key in them.
 
 ### Local Supabase (dev database)
@@ -236,6 +262,7 @@ React Contexts only (no Redux/Zustand), in `src/contexts/`:
 ### Auth details
 
 - Google Sign-In uses `@react-native-google-signin/google-signin` and then `supabase.auth.signInWithIdToken`. It's configured lazily by `ensureGoogleSigninConfigured()` in `src/lib/supabase.ts` so Expo Go doesn't crash; it only works in native builds.
+- Sign in with Apple (iOS only) uses `expo-apple-authentication`'s `signInAsync` and then `supabase.auth.signInWithIdToken({ provider: 'apple' })`, in `signInWithApple()` in `AuthContext.tsx`. See **iOS** above for why its name-backfill only fires once per account, ever.
 - Password reset: `resetPasswordForEmail`, then the user enters the emailed code (`verifyOtp`), then `updateUser`.
 - Account deletion invokes the `delete-account` Edge Function (`supabase/functions/delete-account`, Deno, `verify_jwt = false`; it verifies the JWT itself). The function removes avatar and document files, then the auth user. Rows cascade.
 

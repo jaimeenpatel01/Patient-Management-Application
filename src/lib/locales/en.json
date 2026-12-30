@@ -27,6 +27,7 @@
     "orContinueWith": "or continue with",
     "signingIn": "Signing in...",
     "signInWithGoogle": "Sign in with Google",
+    "signInWithApple": "Sign in with Apple",
     "noAccount": "Don't have an account? ",
     "signUp": "Sign Up",
     "errorEmailRequired": "Please enter your email address.",

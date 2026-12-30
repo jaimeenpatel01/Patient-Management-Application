@@ -1,4 +1,5 @@
 import React, { createContext, useEffect, useState, useCallback } from 'react';
+import { Platform } from 'react-native';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase, ensureGoogleSigninConfigured } from '@/lib/supabase';
 import { updateProfile } from '@/services/profileService';
@@ -115,6 +116,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Sign in with Google and get the idToken
       const signInResult = await GoogleSignin.signIn();
 
+      // Since SDK v13, a user-cancelled flow *resolves* as { type: 'cancelled' }
+      // rather than throwing — the SIGN_IN_CANCELLED catch below is a leftover
+      // from the older throwing contract and no longer fires on iOS or Android.
+      if (signInResult.type === 'cancelled') {
+        return { error: null };
+      }
+
       const idToken = signInResult.data?.idToken;
       if (!idToken) {
         return { error: 'Failed to get Google ID token. Please try again.' };
@@ -164,6 +172,69 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { error: null }; // User cancelled, not an error
       }
       console.error('Google Sign-In error:', err);
+      return { error: getReadableError(err.message) };
+    }
+  }, []);
+
+  const signInWithApple = useCallback(async () => {
+    if (Platform.OS !== 'ios') {
+      return { error: getReadableError('Sign in with Apple is only available on iOS') };
+    }
+
+    try {
+      const AppleAuthentication = require('expo-apple-authentication');
+
+      const credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+      });
+
+      if (!credential.identityToken) {
+        return { error: 'Failed to get Apple identity token. Please try again.' };
+      }
+
+      const { data, error } = await supabase.auth.signInWithIdToken({
+        provider: 'apple',
+        token: credential.identityToken,
+      });
+
+      if (error) {
+        return { error: getReadableError(error.message) };
+      }
+
+      // Apple only returns the name on the user's *first* authorization ever,
+      // not on every sign-in, and the `handle_new_user` trigger has no name to
+      // read from the Apple ID token (unlike Google, it carries no `name`
+      // claim). Backfill it here the one time it's available.
+      if (data.user && credential.fullName) {
+        const fullName = [credential.fullName.givenName, credential.fullName.familyName]
+          .filter(Boolean)
+          .join(' ')
+          .trim();
+
+        if (fullName) {
+          await new Promise(resolve => setTimeout(resolve, 500));
+
+          const { data: profileData } = await supabase
+            .from('profiles')
+            .select('full_name')
+            .eq('id', data.user.id)
+            .single();
+
+          if (profileData && !profileData.full_name) {
+            await updateProfile(data.user.id, { full_name: fullName });
+          }
+        }
+      }
+
+      return { error: null };
+    } catch (err: any) {
+      if (err.code === 'ERR_REQUEST_CANCELED') {
+        return { error: null }; // User cancelled, not an error
+      }
+      console.error('Apple Sign-In error:', err);
       return { error: getReadableError(err.message) };
     }
   }, []);
@@ -239,6 +310,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         signIn,
         signInWithGoogle,
+        signInWithApple,
         signUp,
         signOut,
         resetPassword,
