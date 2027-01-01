@@ -96,11 +96,36 @@ export default function AppointmentsScreen() {
     }
   }, [filterDate, segment]);
 
+  // The top-up runs *beside* the list read, not in front of it. It used to be
+  // chained — `topUpSeriesIfNeeded().finally(() => loadAppointments(...))` — so
+  // every focus of this tab held the screen blank for a full extra set of round
+  // trips before the first appointment could render, even though the top-up
+  // almost never has anything to do (a series is only extended once its last
+  // occurrence falls inside two weeks).
+  //
+  // Running them concurrently means a top-up that *did* insert something lands
+  // after the list has already been read, so that rare case re-reads. The
+  // superseded-request guard in `loadAppointments` handles the ordering if the
+  // user changes segment in between.
   useFocusEffect(
     useCallback(() => {
-      topUpSeriesIfNeeded().finally(() => {
-        loadAppointments(0, true).finally(() => setIsLoading(false));
-      });
+      // Guards the re-read below. Without it a top-up still in flight when the
+      // user switches segment would call the *previous* closure's
+      // `loadAppointments`, which takes a fresh request id and so would win
+      // against the segment the user actually picked.
+      let active = true;
+
+      loadAppointments(0, true).finally(() => setIsLoading(false));
+
+      topUpSeriesIfNeeded()
+        .then(({ added }) => {
+          if (active && added > 0) loadAppointments(0, true);
+        })
+        .catch(() => {});
+
+      return () => {
+        active = false;
+      };
     }, [loadAppointments])
   );
 

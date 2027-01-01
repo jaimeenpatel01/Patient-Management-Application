@@ -20,28 +20,41 @@ export default function PatientSummaryScreen() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const fetchSummary = async () => {
+  // The three reads are independent, so they go out together. Awaited one
+  // after another they cost three serial round trips before the screen could
+  // paint, which on mobile latency is most of a second for no reason.
+  //
+  // Defined inside the callback rather than beside it: as a sibling it was a
+  // new function every render and left out of the dependency array, which is
+  // what the React Compiler reports as "existing memoization could not be
+  // preserved" before it gives up on the whole component.
+  const fetchSummary = useCallback(async () => {
     if (!id) return;
-    const pResult = await getPatientById(id);
+
+    // Future expansion: fetch treatments, consultations here — add them to
+    // this array rather than awaiting them after it.
+    const [pResult, aResult, payResult] = await Promise.all([
+      getPatientById(id),
+      getAttendancesByPatientId(id),
+      getPaymentsByPatientId(id),
+    ]);
+
     if (pResult.data) {
       setPatient(pResult.data);
     }
-    const aResult = await getAttendancesByPatientId(id);
     if (aResult.data) {
       setAttendances(aResult.data);
     }
-    const payResult = await getPaymentsByPatientId(id);
     if (payResult.data) {
       setPayments(payResult.data);
     }
-    // Future expansion: fetch treatments, consultations here
     setIsLoading(false);
-  };
+  }, [id]);
 
   useFocusEffect(
     useCallback(() => {
       fetchSummary();
-    }, [id])
+    }, [fetchSummary])
   );
 
   if (isLoading) {
