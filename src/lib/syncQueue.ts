@@ -85,10 +85,6 @@ export async function getAll(): Promise<QueueEntry[]> {
   return readQueue();
 }
 
-export async function getCount(): Promise<number> {
-  const queue = await readQueue();
-  return queue.length;
-}
 
 /** Increment retryCount; remove the entry if it exceeds MAX_RETRIES. */
 export async function incrementRetry(entryId: string): Promise<void> {

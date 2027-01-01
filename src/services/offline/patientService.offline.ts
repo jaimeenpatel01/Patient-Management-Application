@@ -70,33 +70,6 @@ function mergeInto(existing: Patient[], incoming: Patient[]): Patient[] {
   return [...map.values()].sort((a, b) => a.full_name.localeCompare(b.full_name));
 }
 
-// ─── searchPatients ───────────────────────────────────────────────────────────
-
-export async function searchPatients(
-  query: string,
-): Promise<{ data: Patient[]; error: string | null }> {
-  if (getIsOnline()) {
-    try {
-      return await patientService.searchPatients(query);
-    } catch {
-      // Fall through
-    }
-  }
-
-  const cached = await offlineCache.getCollection<Patient>(ENTITY);
-  if (cached === null) return { data: [], error: null };
-
-  const q = query.toLowerCase();
-  const results = cached
-    .filter((p) => p.is_active)
-    .filter(
-      (p) =>
-        p.full_name.toLowerCase().includes(q) ||
-        (p.phone?.toLowerCase().includes(q) ?? false),
-    );
-
-  return { data: stripAll(results), error: null };
-}
 
 // ─── getPatientById ───────────────────────────────────────────────────────────
 
