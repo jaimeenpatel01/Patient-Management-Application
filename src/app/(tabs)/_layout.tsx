@@ -2,7 +2,6 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useTranslation } from 'react-i18next';
 import { BlurView } from 'expo-blur';
 
 import { getHeaderTitle } from '@react-navigation/elements';
@@ -30,7 +29,6 @@ function PillIcon({ name, focused, color }: { name: IoniconName; focused: boolea
 
 export default function TabLayout() {
   const { Colors, isDark, styles } = useStyles();
-  const { t } = useTranslation();
   const router = useRouter();
   const { pillHeight, marginBottom } = useTabBarMetrics();
 
@@ -39,8 +37,8 @@ export default function TabLayout() {
   // colour, not a processed style object.
   const glassTint = withAlpha(Colors.surface, isDark ? 0.42 : 0.55);
 
-  const tabOptions = (key: string, icon: IoniconName, activeIcon: IoniconName) => ({
-    title: t(`tabs.${key}`),
+  const tabOptions = (title: string, icon: IoniconName, activeIcon: IoniconName) => ({
+    title,
     tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) => (
       <PillIcon name={focused ? activeIcon : icon} focused={focused} color={color} />
     ),
@@ -93,7 +91,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          ...tabOptions('dashboard', 'grid-outline', 'grid'),
+          ...tabOptions('Dashboard', 'grid-outline', 'grid'),
           // The kebab stays rightmost: ProfileMenu's pop-out arrow is positioned
           // from the screen edge and assumes its trigger is the last item.
           headerRight: () => (
@@ -104,21 +102,21 @@ export default function TabLayout() {
           ),
         }}
       />
-      <Tabs.Screen name="patients" options={tabOptions('patients', 'people-outline', 'people')} />
+      <Tabs.Screen name="patients" options={tabOptions('Patients', 'people-outline', 'people')} />
       <Tabs.Screen
         name="attendance"
-        options={tabOptions('attendance', 'checkmark-circle-outline', 'checkmark-circle')}
+        options={tabOptions('Attendance', 'checkmark-circle-outline', 'checkmark-circle')}
       />
       <Tabs.Screen
         name="appointments"
-        options={tabOptions('appointments', 'calendar-outline', 'calendar')}
+        options={tabOptions('Appointments', 'calendar-outline', 'calendar')}
       />
-      <Tabs.Screen name="payments" options={tabOptions('payments', 'wallet-outline', 'wallet')} />
+      <Tabs.Screen name="payments" options={tabOptions('Payments', 'wallet-outline', 'wallet')} />
       {/* Profile opens from the Dashboard avatar, so it's hidden from the bar. */}
       <Tabs.Screen
         name="profile"
         options={{
-          title: t('tabs.profile'),
+          title: 'Profile',
           href: null,
           tabBarStyle: { display: 'none' },
           // Pushed, not switched to, so unlike the other tabs it gets a back arrow.

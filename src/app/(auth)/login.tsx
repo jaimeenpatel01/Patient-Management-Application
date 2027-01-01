@@ -10,7 +10,6 @@ import {
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/contexts/ToastContext';
 import { Button } from '@/components/ui/Button';
@@ -37,7 +36,6 @@ function CrossMark({ style }: { style?: object }) {
 
 export default function LoginScreen() {
   const { Colors, styles } = useStyles();
-  const { t } = useTranslation();
   const { signIn, signInWithGoogle, signInWithApple } = useAuth();
   const { showToast } = useToast();
 
@@ -51,23 +49,23 @@ export default function LoginScreen() {
 
   const validateForm = (): boolean => {
     if (!email.trim()) {
-      setError(t('login.errorEmailRequired'));
+      setError('Please enter your email address.');
       return false;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email.trim())) {
-      setError(t('login.errorEmailInvalid'));
+      setError('Please enter a valid email address.');
       return false;
     }
 
     if (!password) {
-      setError(t('login.errorPasswordRequired'));
+      setError('Please enter your password.');
       return false;
     }
 
     if (password.length < 6) {
-      setError(t('login.errorPasswordLength'));
+      setError('Password must be at least 6 characters.');
       return false;
     }
 
@@ -131,13 +129,13 @@ export default function LoginScreen() {
             source={require('@/assets/images/icon.png')}
             style={styles.appIcon}
           />
-          <Text style={styles.appName}>{t('login.appName')}</Text>
-          <Text style={styles.appTagline}>{t('login.appTagline')}</Text>
+          <Text style={styles.appName}>PhysioDesk</Text>
+          <Text style={styles.appTagline}>Manage your clinic efficiently</Text>
         </View>
 
         {/* Login Form */}
         <View style={styles.formCard}>
-          <Text style={styles.formTitle}>{t('login.signIn')}</Text>
+          <Text style={styles.formTitle}>Sign In</Text>
 
           {error ? (
             <View style={styles.errorContainer}>
@@ -149,8 +147,8 @@ export default function LoginScreen() {
           {showEmailForm ? (
             <>
               <Input
-                label={t('login.emailLabel')}
-                placeholder={t('login.emailPlaceholder')}
+                label="Email"
+                placeholder="doctor@clinic.com"
                 leftIcon="mail-outline"
                 keyboardType="email-address"
                 autoComplete="email"
@@ -162,8 +160,8 @@ export default function LoginScreen() {
               />
 
               <Input
-                label={t('login.passwordLabel')}
-                placeholder={t('login.passwordPlaceholder')}
+                label="Password"
+                placeholder="Enter your password"
                 leftIcon="lock-closed-outline"
                 secureTextEntry
                 autoComplete="password"
@@ -177,7 +175,7 @@ export default function LoginScreen() {
               />
 
               <Button
-                title={t('login.signIn')}
+                title="Sign In"
                 onPress={handleLogin}
                 loading={isLoading}
                 size="lg"
@@ -187,7 +185,7 @@ export default function LoginScreen() {
                 style={styles.forgotButton}
                 onPress={() => router.push('/(auth)/forgot-password')}
               >
-                <Text style={styles.forgotText}>{t('login.forgotPassword')}</Text>
+                <Text style={styles.forgotText}>Forgot Password?</Text>
               </TouchableOpacity>
             </>
           ) : (
@@ -197,7 +195,7 @@ export default function LoginScreen() {
               activeOpacity={0.7}
             >
               <Ionicons name="mail" size={24} color={Colors.text} />
-              <Text style={styles.emailOptionText}>{t('login.emailAndPassword')}</Text>
+              <Text style={styles.emailOptionText}>Email and Password</Text>
             </TouchableOpacity>
           )}
 
@@ -206,7 +204,7 @@ export default function LoginScreen() {
               {/* Divider */}
               <View style={styles.dividerContainer}>
                 <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>{t('login.orContinueWith')}</Text>
+                <Text style={styles.dividerText}>or continue with</Text>
                 <View style={styles.dividerLine} />
               </View>
 
@@ -218,7 +216,7 @@ export default function LoginScreen() {
                   activeOpacity={0.7}
                 >
                   {isGoogleLoading ? (
-                    <Text style={styles.googleButtonText}>{t('login.signingIn')}</Text>
+                    <Text style={styles.googleButtonText}>Signing in...</Text>
                   ) : (
                     <>
                       <Image
@@ -226,7 +224,7 @@ export default function LoginScreen() {
                         style={styles.googleIconImage}
                         resizeMode="contain"
                       />
-                      <Text style={styles.googleButtonText}>{t('login.signInWithGoogle')}</Text>
+                      <Text style={styles.googleButtonText}>Sign in with Google</Text>
                     </>
                   )}
                 </TouchableOpacity>
@@ -244,11 +242,11 @@ export default function LoginScreen() {
                   activeOpacity={0.7}
                 >
                   {isAppleLoading ? (
-                    <Text style={styles.googleButtonText}>{t('login.signingIn')}</Text>
+                    <Text style={styles.googleButtonText}>Signing in...</Text>
                   ) : (
                     <>
                       <Ionicons name="logo-apple" size={22} color={Colors.text} />
-                      <Text style={styles.googleButtonText}>{t('login.signInWithApple')}</Text>
+                      <Text style={styles.googleButtonText}>Sign in with Apple</Text>
                     </>
                   )}
                 </TouchableOpacity>
@@ -257,9 +255,9 @@ export default function LoginScreen() {
           )}
 
           <View style={styles.signupContainer}>
-            <Text style={styles.signupText}>{t('login.noAccount')}</Text>
+            <Text style={styles.signupText}>{"Don't have an account? "}</Text>
             <TouchableOpacity onPress={() => router.push('/(auth)/register' as any)}>
-              <Text style={styles.signupLink}>{t('login.signUp')}</Text>
+              <Text style={styles.signupLink}>Sign Up</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -268,7 +266,7 @@ export default function LoginScreen() {
   );
 }
 
-const useStyles = makeStyles(({ Colors, Shadows }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.surface,

@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/contexts/ThemeContext';
 import { type ThemeMode } from '@/lib/themePreference';
@@ -9,31 +8,28 @@ import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme
 
 interface AppearanceOption {
   mode: ThemeMode;
-  labelKey: 'appearance.light' | 'appearance.dark' | 'appearance.system';
-  descriptionKey:
-    | 'appearance.lightDescription'
-    | 'appearance.darkDescription'
-    | 'appearance.systemDescription';
+  label: string;
+  description: string;
   icon: keyof typeof Ionicons.glyphMap;
 }
 
 const APPEARANCE_OPTIONS: AppearanceOption[] = [
   {
     mode: 'light',
-    labelKey: 'appearance.light',
-    descriptionKey: 'appearance.lightDescription',
+    label: 'Light',
+    description: 'Always use the light theme',
     icon: 'sunny-outline',
   },
   {
     mode: 'dark',
-    labelKey: 'appearance.dark',
-    descriptionKey: 'appearance.darkDescription',
+    label: 'Dark',
+    description: 'Always use the dark theme',
     icon: 'moon-outline',
   },
   {
     mode: 'system',
-    labelKey: 'appearance.system',
-    descriptionKey: 'appearance.systemDescription',
+    label: 'System',
+    description: "Match your device's setting",
     icon: 'phone-portrait-outline',
   },
 ];
@@ -41,12 +37,11 @@ const APPEARANCE_OPTIONS: AppearanceOption[] = [
 export default function AppearanceScreen() {
   const { Colors, Shadows, styles } = useStyles();
   const { mode, setMode } = useTheme();
-  const { t } = useTranslation();
 
   return (
     <View style={styles.container}>
       <View style={styles.content}>
-        <Text style={styles.subtitle}>{t('appearance.subtitle')}</Text>
+        <Text style={styles.subtitle}>Choose how PhysioDesk looks</Text>
 
         <View style={[styles.optionsCard, Shadows.sm]}>
           {APPEARANCE_OPTIONS.map((option, index) => {
@@ -65,8 +60,8 @@ export default function AppearanceScreen() {
                     <Ionicons name={option.icon} size={20} color={Colors.primary} />
                   </View>
                   <View style={styles.optionLabels}>
-                    <Text style={styles.optionLabel}>{t(option.labelKey)}</Text>
-                    <Text style={styles.optionDescription}>{t(option.descriptionKey)}</Text>
+                    <Text style={styles.optionLabel}>{option.label}</Text>
+                    <Text style={styles.optionDescription}>{option.description}</Text>
                   </View>
                   {isSelected ? (
                     <Ionicons name="checkmark-circle" size={22} color={Colors.primary} />

@@ -3,7 +3,6 @@ import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getHeaderTitle } from '@react-navigation/elements';
 import type { NativeStackHeaderProps } from '@react-navigation/native-stack';
@@ -33,7 +32,6 @@ type ScreenHeaderProps = {
  */
 export function ScreenHeader({ title, onBack, right }: ScreenHeaderProps) {
   const { Colors, styles } = useStyles();
-  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
 
   return (
@@ -54,7 +52,7 @@ export function ScreenHeader({ title, onBack, right }: ScreenHeaderProps) {
             hitSlop={8}
             style={styles.back}
             accessibilityRole="button"
-            accessibilityLabel={t('common.back')}
+            accessibilityLabel="Back"
           >
             <Ionicons name="arrow-back" size={20} color={Colors.textInverse} />
           </TouchableOpacity>

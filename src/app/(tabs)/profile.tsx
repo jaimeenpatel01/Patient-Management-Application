@@ -86,11 +86,6 @@ export default function ProfileScreen() {
         ]
       : []),
     {
-      icon: 'language-outline',
-      label: 'Language',
-      onPress: () => router.push('/profile/language' as any),
-    },
-    {
       icon: 'contrast-outline',
       label: 'Appearance',
       onPress: () => router.push('/profile/appearance' as any),

@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { View, Text, Modal, TouchableOpacity, TouchableWithoutFeedback } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { HERO_HEADER_CONTENT_HEIGHT } from './ScreenHeader';
@@ -18,7 +17,6 @@ const TRIGGER_CENTER_FROM_RIGHT = Spacing.lg + Spacing.xs + TRIGGER_ICON_SIZE / 
 export function ProfileMenuButton() {
   const { Colors, styles } = useStyles();
   const [visible, setVisible] = useState(false);
-  const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -35,7 +33,7 @@ export function ProfileMenuButton() {
         hitSlop={8}
         style={styles.trigger}
         accessibilityRole="button"
-        accessibilityLabel={t('profileMenu.open')}
+        accessibilityLabel="Open profile menu"
       >
         <Ionicons name="ellipsis-vertical" size={TRIGGER_ICON_SIZE} color={Colors.textInverse} />
       </TouchableOpacity>
@@ -54,7 +52,7 @@ export function ProfileMenuButton() {
               <View style={styles.arrow} />
               <TouchableOpacity style={styles.row} onPress={openProfile} activeOpacity={0.6}>
                 <Ionicons name="person-outline" size={18} color={Colors.primary} />
-                <Text style={styles.rowLabel}>{t('tabs.profile')}</Text>
+                <Text style={styles.rowLabel}>Profile</Text>
                 <Ionicons name="chevron-forward" size={14} color={Colors.textTertiary} />
               </TouchableOpacity>
             </View>

@@ -13,7 +13,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BorderRadius, Spacing, Typography, makeStyles } from '@/constants/theme';
@@ -37,7 +36,6 @@ const HERO_DESIGN_HEIGHT = 310;
 
 export default function OnboardingScreen() {
   const { Colors, Shadows, styles } = useStyles();
-  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const { complete } = useOnboarding();
@@ -212,13 +210,13 @@ export default function OnboardingScreen() {
                   },
                 ]}
               >
-                {slide.hasEyebrow ? (
-                  <Text style={styles.eyebrow}>{t(`onboarding.${slide.id}.eyebrow`)}</Text>
+                {slide.eyebrow ? (
+                  <Text style={styles.eyebrow}>{slide.eyebrow}</Text>
                 ) : null}
-                <Text style={[styles.headline, slide.hasEyebrow && styles.headlineSpaced]}>
-                  {t(`onboarding.${slide.id}.headline`)}
+                <Text style={[styles.headline, slide.eyebrow && styles.headlineSpaced]}>
+                  {slide.headline}
                 </Text>
-                <Text style={styles.body}>{t(`onboarding.${slide.id}.body`)}</Text>
+                <Text style={styles.body}>{slide.body}</Text>
               </Animated.View>
             </View>
           );
@@ -233,7 +231,7 @@ export default function OnboardingScreen() {
           accessibilityRole="button"
           style={[styles.skip, { top: insets.top + Spacing.sm }]}
         >
-          <Text style={styles.skipText}>{t('onboarding.skip')}</Text>
+          <Text style={styles.skipText}>Skip</Text>
         </Pressable>
       ) : null}
 
@@ -259,7 +257,7 @@ export default function OnboardingScreen() {
             ))}
           </View>
           <Text style={styles.stepLabel}>
-            {t('onboarding.step', { current: index + 1, total: ONBOARDING_SLIDE_COUNT })}
+            {`${index + 1} / ${ONBOARDING_SLIDE_COUNT}`}
           </Text>
         </View>
 
@@ -272,7 +270,7 @@ export default function OnboardingScreen() {
             style={[styles.cta, Shadows.lg]}
           >
             <Text style={styles.ctaText}>
-              {isLast ? t('onboarding.getStarted') : t('onboarding.next')}
+              {isLast ? 'Get started' : 'Next'}
             </Text>
             <Ionicons name="arrow-forward" size={18} color={Colors.textInverse} />
           </Pressable>

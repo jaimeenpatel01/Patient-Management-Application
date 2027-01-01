@@ -1,7 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect, memo, useMemo } from 'react';
 import { View, Text, SectionList, TouchableOpacity, RefreshControl, ScrollView } from 'react-native';
 import { useRouter, useFocusEffect, Tabs } from 'expo-router';
-import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useAlert } from '@/contexts/AlertContext';
@@ -77,7 +76,6 @@ const PaymentItem = memo(function PaymentItem({ item, onMenuPress, isFirst, isLa
 
 export default function PaymentsScreen() {
   const { Colors, Shadows, styles } = useStyles();
-  const { t } = useTranslation();
   const { overlayHeight } = useTabBarMetrics();
   const router = useRouter();
   const { showAlert } = useAlert();
@@ -252,20 +250,20 @@ export default function PaymentsScreen() {
   const renderHeader = () => (
     <View style={styles.dashboardContainer}>
       <View style={[styles.heroCard, Shadows.md]}>
-        <Text style={styles.heroLabel}>{t('payments.collectedThisMonth')}</Text>
+        <Text style={styles.heroLabel}>Collected this month</Text>
         <Text style={styles.heroValue}>₹{stats.thisMonthPaid.toLocaleString()}</Text>
 
         <View style={styles.heroDivider} />
 
         <View style={styles.heroStatsRow}>
           <View style={styles.heroStat}>
-            <Text style={styles.heroStatLabel}>{t('dashboard.totalEarnings')}</Text>
+            <Text style={styles.heroStatLabel}>Total Earnings</Text>
             <Text style={styles.heroStatValue}>₹{stats.totalPaid.toLocaleString()}</Text>
           </View>
           <View style={styles.heroStat}>
             <View style={styles.heroStatLabelRow}>
               <View style={styles.heroDot} />
-              <Text style={styles.heroStatLabel}>{t('dashboard.outstanding')}</Text>
+              <Text style={styles.heroStatLabel}>Outstanding</Text>
             </View>
             <Text style={[styles.heroStatValue, styles.heroStatValueDue]}>₹{stats.totalPending.toLocaleString()}</Text>
           </View>

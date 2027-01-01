@@ -39,7 +39,7 @@ export function CancelSeriesDialog({ visible, patientName, scheduleLabel, onKeep
 
               <View style={styles.note}>
                 <Ionicons name="time-outline" size={14} color={Colors.textSecondary} />
-                <Text style={styles.noteText}>{"Completed visits are not affected."}</Text>
+                <Text style={styles.noteText}>Completed visits are not affected.</Text>
               </View>
 
               <View style={styles.actions}>
