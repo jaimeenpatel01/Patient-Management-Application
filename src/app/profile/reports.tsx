@@ -232,7 +232,7 @@ function StatTile({ icon, label, value, color, backgroundColor }: StatTileProps)
 
 const BAR_CHART_HEIGHT = 140;
 
-const useStyles = makeStyles(({ Colors, Shadows }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,

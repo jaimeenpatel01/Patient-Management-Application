@@ -198,7 +198,7 @@ function FAQItem({ question, answer }: FAQItemProps) {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const useStyles = makeStyles(({ Colors, Shadows }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
