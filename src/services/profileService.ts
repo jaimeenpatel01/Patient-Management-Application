@@ -57,7 +57,7 @@ export async function updateProfile(userId: string, updates: Record<string, any>
   }
 }
 
-export async function removeAvatarFile(currentUrl: string): Promise<{ error: string | null }> {
+async function removeAvatarFile(currentUrl: string): Promise<{ error: string | null }> {
   try {
     const parts = currentUrl.split('/avatars/');
     if (parts.length === 2) {

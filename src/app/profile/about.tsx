@@ -8,7 +8,6 @@ import {
   Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { APP_VERSION } from '@/constants/options';
 
@@ -17,7 +16,6 @@ const TERMS_URL = 'https://jaimeenpatel01.github.io/Patient-Management-Applicati
 
 export default function AboutScreen() {
   const { Colors, Shadows, styles } = useStyles();
-  const router = useRouter();
   
   return (
     <View style={{ flex: 1, backgroundColor: Colors.background }}>

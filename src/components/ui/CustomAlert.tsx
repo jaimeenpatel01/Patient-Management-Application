@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Modal, TouchableWithoutFeedback, Platform } from 'react-native';
+import { View, Text, Modal, TouchableWithoutFeedback } from 'react-native';
 import { useAlert } from '@/contexts/AlertContext';
 import { Button } from '@/components/ui/Button';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';

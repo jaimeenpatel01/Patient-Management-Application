@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, ActivityIndicator, Text, Animated, Easing } from 'react-native';
+import { View, ActivityIndicator, Animated, Easing } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Typography, Spacing, makeStyles } from '@/constants/theme';
 
@@ -47,7 +47,7 @@ export const LoadingScreen = React.memo(function LoadingScreen({ message }: Load
   );
 });
 
-const useStyles = makeStyles(({ Colors, Shadows }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     flex: 1,
     justifyContent: 'center',

@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, Alert, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams, Stack , useFocusEffect } from 'expo-router';
 import { getPatientById } from '@/services/offline/patientService.offline';
 import { getAttendancesByPatientId } from '@/services/offline/attendanceService.offline';

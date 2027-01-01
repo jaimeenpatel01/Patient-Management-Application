@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import {
-  View, Text, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, Alert, Linking,
+  View, Text, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, Linking,
 } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -65,7 +65,7 @@ export default function PatientDocumentsScreen() {
       return;
     }
     // Open in browser/viewer
-    Linking.openURL(url).catch((err) => {
+    Linking.openURL(url).catch(() => {
       showAlert('Error', 'Could not open the file.');
     });
   };

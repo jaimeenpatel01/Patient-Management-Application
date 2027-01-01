@@ -8,7 +8,6 @@ import {
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import * as ImagePicker from 'expo-image-picker';
-import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/hooks/useAuth';
 import { useAlert } from '@/contexts/AlertContext';
@@ -21,7 +20,6 @@ export default function PersonalInfoScreen() {
   const { Colors, Shadows, styles } = useStyles();
   const { user, profile, refreshProfile } = useAuth();
   const { showAlert } = useAlert();
-  const router = useRouter();
 
   const [fullName, setFullName] = useState(profile?.full_name ?? '');
   const [phone, setPhone] = useState(profile?.phone ?? '');

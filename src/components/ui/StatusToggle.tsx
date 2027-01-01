@@ -18,7 +18,7 @@ type StatusToggleProps = {
 };
 
 /**
- * Compact switch with a status caption underneath ("Active" / "Inactive").
+ * Compact switch with a status caption underneath ('Active' / 'Inactive').
  * Flips its own display immediately so the thumb animates even if the parent
  * removes the row right after `onToggle`.
  */
@@ -90,7 +90,7 @@ export function StatusToggle({
   );
 }
 
-const useStyles = makeStyles(({ Colors, Shadows }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     minWidth: 60,
     minHeight: 44,

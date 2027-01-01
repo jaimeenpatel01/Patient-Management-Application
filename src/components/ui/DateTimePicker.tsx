@@ -143,7 +143,7 @@ export function AppDateTimePicker({
   );
 }
 
-const useStyles = makeStyles(({ Colors, Shadows }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     marginBottom: Spacing.md,
   },

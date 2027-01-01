@@ -1,21 +1,18 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, ScrollView, StyleSheet, ActivityIndicator, Modal, TouchableOpacity, TouchableWithoutFeedback, KeyboardAvoidingView, Platform } from 'react-native';
-import { useLocalSearchParams, Stack, useRouter , useFocusEffect } from 'expo-router';
+import { View, Text, ScrollView, StyleSheet, ActivityIndicator, Modal, TouchableWithoutFeedback, KeyboardAvoidingView, Platform } from 'react-native';
+import { useLocalSearchParams, Stack, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { getConsultations, getDiagnoses, getTreatments, createDiagnosis, createTreatment } from '@/services/offline/medicalService.offline';
+import { getDiagnoses, getTreatments, createDiagnosis, createTreatment } from '@/services/offline/medicalService.offline';
 import { supabase } from '@/lib/supabase';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import type { Consultation, Diagnosis, Treatment } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAlert } from '@/contexts/AlertContext';
 
 export default function ConsultationDetailScreen() {
   const { Colors, Shadows, styles } = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
-  const { showAlert } = useAlert();
 
   const [consultation, setConsultation] = useState<Consultation | null>(null);
   const [diagnoses, setDiagnoses] = useState<Diagnosis[]>([]);

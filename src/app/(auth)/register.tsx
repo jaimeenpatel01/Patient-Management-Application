@@ -16,7 +16,7 @@ import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme
 
 export default function RegisterScreen() {
   const { Colors, styles } = useStyles();
-  const { signUp, signInWithGoogle } = useAuth();
+  const { signUp } = useAuth();
   const { showToast } = useToast();
 
   const [fullName, setFullName] = useState('');
@@ -25,7 +25,6 @@ export default function RegisterScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
   const validateForm = (): boolean => {
     if (!fullName.trim()) {
@@ -78,17 +77,6 @@ export default function RegisterScreen() {
       // Registration usually auto-signs in, but just in case, we'll let AuthContext handle state
       // or show a message if email confirmation is required.
       // For now, we assume successful signup logs them in or requires them to check email.
-    }
-  };
-
-  const handleGoogleSignIn = async () => {
-    setError('');
-    setIsGoogleLoading(true);
-    const result = await signInWithGoogle();
-    setIsGoogleLoading(false);
-
-    if (result.error) {
-      showToast(result.error, 'error');
     }
   };
 
@@ -209,7 +197,7 @@ export default function RegisterScreen() {
   );
 }
 
-const useStyles = makeStyles(({ Colors, Shadows }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,

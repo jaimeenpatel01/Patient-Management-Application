@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, TextInput, TouchableOpacity, Pressable, StyleProp, ViewStyle } from 'react-native';
+import { TextInput, TouchableOpacity, Pressable, StyleProp, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 
@@ -59,7 +59,7 @@ export const SearchFilter = React.memo(function SearchFilter({
   );
 });
 
-const useStyles = makeStyles(({ Colors, Shadows }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',

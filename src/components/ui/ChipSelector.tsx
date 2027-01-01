@@ -50,7 +50,7 @@ function ChipSelectorInner<T extends string>({
 
 export const ChipSelector = React.memo(ChipSelectorInner) as typeof ChipSelectorInner;
 
-const useStyles = makeStyles(({ Colors, Shadows }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
