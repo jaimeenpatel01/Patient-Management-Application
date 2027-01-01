@@ -185,10 +185,11 @@ export default function DataExportScreen() {
       );
       if (error) throw new Error(error);
 
-      const headers = ['Patient', 'Amount', 'Type', 'Method', 'Status', 'Payment Date', 'Notes'];
+      const headers = ['Patient', 'Amount', 'Amount Received', 'Type', 'Method', 'Status', 'Payment Date', 'Notes'];
       const rows = data.map((p) => [
         p.patient?.full_name ?? '',
         p.amount,
+        p.amount_paid,
         p.payment_type,
         p.payment_method,
         p.status,

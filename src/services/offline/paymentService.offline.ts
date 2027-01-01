@@ -10,6 +10,7 @@ import type { PaymentWithPatient, RevenueStats, CreatePaymentInput } from '@/ser
 import type { Payment, PaymentStatus, Patient } from '@/types';
 import { getIsOnline, getUserId } from '@/lib/networkState';
 import * as offlineCache from '@/lib/offlineCache';
+import { currentMonthKey, summarisePayments } from '@/lib/paymentTotals';
 import * as syncQueue from '@/lib/syncQueue';
 import * as Crypto from 'expo-crypto';
 
@@ -134,25 +135,9 @@ export async function getRevenueStatistics(): Promise<{
     };
   }
 
-  const now = new Date();
-  const currentMonth = now.getMonth();
-  const currentYear = now.getFullYear();
-
-  const stats: RevenueStats = { totalPaid: 0, totalPending: 0, thisMonthPaid: 0 };
-
-  for (const payment of cached) {
-    if (payment.status === 'paid') {
-      stats.totalPaid += payment.amount;
-      if (payment.payment_date) {
-        const d = new Date(payment.payment_date);
-        if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
-          stats.thisMonthPaid += payment.amount;
-        }
-      }
-    } else if (payment.status === 'pending' || payment.status === 'partially_paid') {
-      stats.totalPending += payment.amount;
-    }
-  }
+  // Mirrors `revenue_statistics` in migration 020 exactly, so the totals do
+  // not move when the doctor loses signal.
+  const stats: RevenueStats = summarisePayments(cached, currentMonthKey());
 
   return { data: stats, error: null };
 }

@@ -48,7 +48,10 @@
     "patientsTreated": "Patients Treated",
     "paymentSummary": "Payment Summary",
     "totalEarnings": "Total Earnings",
-    "totalDue": "Total Due"
+    "outstanding": "Outstanding"
+  },
+  "payments": {
+    "collectedThisMonth": "Collected this month"
   },
   "patients": {
     "searchPlaceholder": "Search for a patient",

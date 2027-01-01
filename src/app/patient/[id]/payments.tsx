@@ -39,16 +39,16 @@ export default function PatientPaymentsScreen() {
       showAlert('Error', 'Profile not loaded. Please try again.');
       return;
     }
+    // Read outside the try: the React Compiler rejects optional chaining and
+    // other value blocks inside a try statement, and bails out of the component.
+    const patientName = patient?.full_name || 'Unknown Patient';
+    const patientPhone = patient?.phone || undefined;
+    const patientAddress = patient?.address || undefined;
+    const invoiceNumber = getInvoiceNumber(payment);
     try {
-      const patientName = patient?.full_name || 'Unknown Patient';
-      const invoiceNumber = getInvoiceNumber(payment);
       const html = generateInvoiceHtml(
         payment,
-        {
-          full_name: patientName,
-          phone: patient?.phone || undefined,
-          address: patient?.address || undefined,
-        },
+        { full_name: patientName, phone: patientPhone, address: patientAddress },
         profile
       );
       await sharePdf(
@@ -74,7 +74,11 @@ export default function PatientPaymentsScreen() {
     setIsRefreshing(false);
   };
 
-  const renderPayment = useCallback(({ item }: { item: Payment }) => {
+  // Not wrapped in useCallback: its dependency list omitted
+  // handleGenerateInvoice, so the React Compiler could not preserve the
+  // memoization and skipped optimising the whole component. The compiler
+  // memoizes this correctly, with the dependencies it works out itself.
+  const renderPayment = ({ item }: { item: Payment }) => {
     return (
       <View style={styles.paymentCard}>
         <View style={styles.paymentHeader}>
@@ -84,7 +88,10 @@ export default function PatientPaymentsScreen() {
             </Text>
           </View>
           <View style={styles.amountInfo}>
-            <Text style={styles.amountText}>₹{item.amount.toLocaleString()}</Text>
+            <Text style={styles.amountText}>₹{(item.amount_paid ?? 0).toLocaleString()}</Text>
+            {item.status === 'partially_paid' && (
+              <Text style={styles.amountSubtext}>of ₹{item.amount.toLocaleString()}</Text>
+            )}
             <StatusBadge status={item.status} />
           </View>
         </View>
@@ -108,7 +115,7 @@ export default function PatientPaymentsScreen() {
         </TouchableOpacity>
       </View>
     );
-  }, [patient, profile, styles, Colors]);
+  };
 
   if (isLoading) {
     return (
@@ -155,6 +162,7 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
   paymentDate: { fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.text, textTransform: 'capitalize' },
   amountInfo: { alignItems: 'flex-end' },
   amountText: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.text, marginBottom: 4 },
+  amountSubtext: { fontSize: Typography.xs, color: Colors.textTertiary, marginTop: -2, marginBottom: 4 },
   paymentFooter: { 
     marginTop: Spacing.sm, paddingTop: Spacing.sm, borderTopWidth: 1, borderTopColor: Colors.border,
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'

@@ -105,12 +105,13 @@ export default function PatientSummaryScreen() {
             <h2>Payment History (${payments.length})</h2>
             ${payments.length > 0 ? `
             <table>
-              <tr><th>Date</th><th>Type</th><th>Amount</th><th>Status</th></tr>
+              <tr><th>Date</th><th>Type</th><th>Amount</th><th>Received</th><th>Status</th></tr>
               ${payments.map(p => `
                 <tr>
                   <td>${p.payment_date ? new Date(p.payment_date).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) : 'N/A'}</td>
                   <td style="text-transform: capitalize;">${p.payment_type.replace('_', ' ')}</td>
                   <td>&#8377;${p.amount}</td>
+                  <td>&#8377;${p.amount_paid ?? 0}</td>
                   <td style="text-transform: uppercase; font-weight: bold; color: ${p.status === 'paid' ? '#27ae60' : '#f39c12'}">${p.status}</td>
                 </tr>
               `).join('')}
@@ -226,6 +227,7 @@ export default function PatientSummaryScreen() {
                   <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1.2 }]}>Date</Text>
                   <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1.5 }]}>Type</Text>
                   <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1 }]}>Amount</Text>
+                  <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1 }]}>Received</Text>
                   <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1 }]}>Status</Text>
                 </View>
                 {payments.map((p, i) => {
@@ -234,6 +236,7 @@ export default function PatientSummaryScreen() {
                       <Text style={[styles.tableCell, { flex: 1.2 }]}>{p.payment_date ? new Date(p.payment_date).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit' }) : 'N/A'}</Text>
                       <Text style={[styles.tableCell, { flex: 1.5, textTransform: 'capitalize' }]}>{p.payment_type.replace('_', ' ')}</Text>
                       <Text style={[styles.tableCell, { flex: 1 }]}>₹{p.amount}</Text>
+                      <Text style={[styles.tableCell, { flex: 1 }]}>₹{p.amount_paid ?? 0}</Text>
                       <Text style={[styles.tableCell, { flex: 1, textTransform: 'uppercase', fontWeight: 'bold', fontSize: 10 }, p.status === 'paid' ? { color: Colors.success } : { color: Colors.warning }]}>{p.status}</Text>
                     </View>
                   );

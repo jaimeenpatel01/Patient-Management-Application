@@ -46,7 +46,7 @@ export interface Profile {
 
 export type VisitType = 'Home' | 'Hospital' | "Doctor's Home";
 
-export type PaymentStatus = 'paid' | 'pending' | 'partially_paid' | 'cancelled' | 'refunded';
+export type PaymentStatus = 'paid' | 'pending' | 'partially_paid';
 
 export type PaymentType = 'consultation' | 'physiotherapy_session' | 'package' | 'other';
 
@@ -149,7 +149,10 @@ export interface Payment {
   doctor_id: string;
   patient_id: string;
   attendance_id: string | null;
+  /** The full bill. */
   amount: number;
+  /** How much of `amount` has actually been collected. See migration 020. */
+  amount_paid: number;
   payment_type: PaymentType;
   payment_method: PaymentMethod | null;
   status: PaymentStatus;

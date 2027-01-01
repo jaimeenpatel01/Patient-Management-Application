@@ -48,7 +48,10 @@
     "patientsTreated": "उपचारित मरीज़",
     "paymentSummary": "भुगतान सारांश",
     "totalEarnings": "कुल कमाई",
-    "totalDue": "कुल बकाया"
+    "outstanding": "बकाया"
+  },
+  "payments": {
+    "collectedThisMonth": "इस महीने प्राप्त"
   },
   "patients": {
     "searchPlaceholder": "मरीज़ खोजें",

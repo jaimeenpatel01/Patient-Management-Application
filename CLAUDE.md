@@ -61,6 +61,8 @@ eas build --platform ios --profile production   # signed .ipa for TestFlight / A
 eas submit --platform ios --latest
 ```
 
+**Xcode 27 removed `Simulator.app`, and SDK 54's CLI can't cope on its own.** Apple replaced it with Device Hub (`Xcode.app/Contents/Applications/DeviceHub.app`, bundle id `com.apple.dt.Devices`). Expo only learned about Device Hub in SDK 56, so on 54 `expo start`/`run:ios` died with *"Can't determine id of Simulator app"* — it probes `id of app "Simulator"` and `$(xcode-select -p)/Applications/Simulator.app`, and neither exists any more. `patches/expo++@expo+cli+54.0.28.patch` (applied by `patch-package` from the `postinstall` script) teaches the bundled CLI to resolve Device Hub instead. There are **two** call sites, and fixing only the first gets you a crash a second later: `ensureSimulatorAppRunning.js` raises a device with `open -a DeviceHub "devices://device/open?id=<udid>"` (it fires every time, with no early return, because the deep link is also what *switches* Device Hub between devices), and `AppleDeviceManager.activateWindowAsync` then focuses it with `tell application id "com.apple.dt.Devices"` instead of `tell application "Simulator"`, which now throws `-1728`. The patch is a no-op on Xcode 26 and older — the resolver returns null there and the original Simulator.app path runs unchanged — so **delete it when this project moves to SDK 56+**, which fixes this upstream. Nothing about the Mac needs repairing: `xcrun simctl` boots and installs normally, and on Xcode 27 a simulator doesn't need a window at all.
+
 `/ios` is git-ignored like `/android` — this project uses CNG, so **all iOS config lives in `app.json`, never in a checked-in Xcode project.** Run `npx expo prebuild -p ios` to regenerate it; anything hand-edited inside `ios/` is lost on the next prebuild.
 
 What `app.json`'s `ios` block sets and why:
@@ -195,7 +197,7 @@ Plain services (`src/services/`) are the only code besides `syncEngine` that sho
 - `medicalService.ts`: consultations, diagnoses, treatments.
 - `documentService.ts`: uploads to the private `medical_documents` bucket and opens files via signed URLs.
 - `profileService.ts`: profile update and avatar upload. Avatars go to the public `avatars` bucket, with a unique file name per upload to bust caches.
-- `dashboardService.ts`: dashboard stats (daily/weekly/monthly; the UI shows only overview counts and monthly payments) plus the reports queries. The payment windows, revenue trend and retention figures come from RPCs — see **Aggregate in SQL** below.
+- `dashboardService.ts`: dashboard stats (patient counts plus the two lifetime money figures) and the reports queries. The money totals, revenue trend and retention figures come from RPCs — see **Aggregate in SQL** below. It used to compute daily, weekly and monthly windows and render only the monthly one; see **One definition of earnings**.
 - `appSettingsService.ts`: reads the singleton `app_settings` row.
 
 Functions return `{ data, error }` with `error` as a readable string (`null` on success). There are a few exceptions:
@@ -209,14 +211,94 @@ Functions return `{ data, error }` with `error` as a readable string (`null` on 
 
 **PostgREST caps every response at `db-max-rows` — 1000 by default — silently and with no error.** It applies to an explicit `.range()` too, so a bigger page size buys nothing. An unordered `SELECT` comes back in physical (insertion) order, so the rows the cap drops are the *newest* ones.
 
-This silently broke every total on the dashboard: the code selected all payments and summed them in JS, so past 1000 payments "collected this month" drifted toward zero while the historical totals froze. Migration `019_dashboard_aggregates.sql` moved those sums into SQL — `dashboard_payment_stats`, `revenue_statistics`, `revenue_trend`, `patient_retention_stats`. Each returns one row, so the cap cannot apply, and the payload went from ~161 KB to ~100 bytes (both tabs refetch on every focus).
+This silently broke every total on the dashboard: the code selected all payments and summed them in JS, so past 1000 payments "collected this month" drifted toward zero while the historical totals froze. Migration `019_dashboard_aggregates.sql` moved those sums into SQL — `revenue_statistics`, `revenue_trend`, `patient_retention_stats` (and `dashboard_payment_stats`, since dropped by 020). Each returns one row, so the cap cannot apply, and the payload went from ~161 KB to ~100 bytes (both tabs refetch on every focus).
 
 Rules for new code:
 - **Never fetch rows to count or sum them.** Add an RPC. They are `STABLE`, `SECURITY INVOKER` (so RLS still applies) with an explicit `doctor_id = auth.uid()` predicate for the index.
-- Date windows are passed in as parameters, because the daily/weekly/monthly ranges are relative to the **device's** local day and the server doesn't know it.
+- Date windows are passed in as parameters, because the calendar month is relative to the **device's** local day and the server doesn't know it.
 - Numerics can arrive as JSON strings; coerce with `Number()`.
 - A query that must return many rows has to **page** until a short page arrives — see `getPatients` and `fetchAllRows` in `profile/data-export.tsx`. The export used a page size of 5000, which returned 1000 rows and produced a quietly incomplete file; it now pages and tells the user if it hits its 20,000-row ceiling.
 - The date-bounded reports (`getAttendanceInsights`, `getTopDiagnoses`) still aggregate client-side. They're safe only because their windows are a month or three; don't widen one without converting it.
+
+### One definition of earnings
+
+Every money figure derives from two columns and no status branching:
+
+```
+earnings    = SUM(amount_paid)
+outstanding = SUM(amount - amount_paid)
+```
+
+`amount` is the bill and `amount_paid` what the doctor actually collected, so a
+patient who owes ₹1000 and pays ₹500 puts ₹500 in earnings and ₹500 in
+outstanding (migration `020_payment_earnings.sql`). Two invariants follow,
+and both are visible to the doctor, so breaking one is a user-facing bug:
+
+- **earnings + outstanding = total billed**
+- **the month figure is always a subset of the lifetime one**
+
+Neither held before 020. The dashboard used a rolling 30-day window while the
+Payments tab used the calendar month, they counted a paid row by different
+dates, and a partial payment contributed nothing to earnings while its *full*
+amount sat in outstanding.
+
+- The Payments tab reads `revenue_statistics` (all three figures in one row).
+  The dashboard reads `dashboard_summary`, which adds the two patient counts
+  so the screen needs a single request per focus instead of three. Both live in
+  020 and must keep the same definitions of earnings and outstanding.
+- The rules are implemented once for offline in `src/lib/paymentTotals.ts`
+  (unit-tested), which both `.offline` mirrors call. Change the SQL and you must
+  change that file, or the totals move the moment the doctor loses signal.
+- The money date is `COALESCE(payment_date, created_at)`. The form always writes
+  a `payment_date`, so the fallback only catches rows created outside the app —
+  but without it such a row counts in the lifetime total while missing from
+  every month, which breaks the second invariant.
+- Payment statuses are `paid`, `pending` and `partially_paid`. `cancelled` and
+  `refunded` were dropped in 020: the form never offered them and production had
+  no rows with either. Don't reintroduce one without deciding what it means for
+  both invariants above. Note `cancelled` is still an *appointment* and series
+  status — `StatusBadge` and `Colors.cancelled` are shared, and `'daily'` /
+  `'weekly'` are still `RecurrenceFrequency` values.
+
+### React Compiler
+
+`app.json` sets `experiments.reactCompiler`, so components are auto-memoized and
+manual `useCallback`/`useMemo` are mostly unnecessary. The catch is that the
+compiler **bails out of an entire component, silently**, when it meets
+something it cannot lower — you get no warning, just an unoptimized screen.
+
+Four patterns in this codebase cause it. Avoid them in any component:
+
+- `try { … } finally { … }` and `try { … }` with no `catch`. Services return
+  `{ data, error }` rather than throwing, so the try is usually removable.
+- Optional chaining (or any conditional/logical expression) **inside** a
+  `try` block. Read the values into consts above the `try`.
+- `useRef(new Animated.Value(…)).current` read during render. Use
+  `useState(() => new Animated.Value(…))[0]` instead.
+- A `useCallback` whose dependency array is incomplete — "existing memoization
+  could not be preserved". Fix the deps, or drop the `useCallback` and let the
+  compiler do it.
+
+To check a file, run it through the plugin and watch for `CompileError`:
+
+```js
+transformSync(src, { parserOpts: { plugins: ['typescript', 'jsx'] },
+  plugins: [['babel-plugin-react-compiler', { target: '19',
+    logger: { logEvent: (_, e) => e.kind === 'CompileError' && console.log(e.detail) } }],
+    ['@babel/plugin-syntax-typescript', { isTSX: true }]] });
+```
+
+The payment path (`(tabs)/payments`, `(tabs)/index`, `payment/add`,
+`patient/[id]/payments`) compiles cleanly; keep it that way. Fifteen other
+files still bail out, six of them animation components using the
+`useRef(new Animated.Value())` idiom.
+
+Why it matters beyond wasted renders: `ListHeaderComponent` is rendered as
+`<ListHeaderComponent />` when it is a function rather than an element
+(`VirtualizedList.js`), so an unmemoized inline `renderHeader` is a new
+component *type* on every render and React remounts the whole header subtree.
+On the Payments tab that was the card holding all three money figures, rebuilt
+every time any state changed — including opening a row's action menu.
 
 ### Appointment history and retention
 
@@ -334,7 +416,7 @@ PostgreSQL on Supabase. Migrations are in `supabase/migrations/`.
 | `attendances` | Visits that took place. |
 | `appointment_series`, `appointments` | `appointments` was dropped in 004 and recreated in 012. |
 | `consultations`, `diagnoses`, `treatments` | |
-| `payments` | Optional `attendance_id`. |
+| `payments` | Optional `attendance_id`. `amount` is the bill, `amount_paid` what was collected (020). |
 | `documents` | Metadata for files in `medical_documents`. |
 | `app_settings` | Singleton, public read, no `doctor_id`. |
 
@@ -348,7 +430,7 @@ Schema changes:
 - Prod has no recorded migration history, so apply SQL there through Studio, not `db push`.
 
 Known schema issues (don't copy these patterns):
-- `016_*` and `017_*` each have two files sharing a version number. The next unused number is `020`.
+- `016_*` and `017_*` each have two files sharing a version number. The next unused number is `021`.
 - `delete_user()` from 009 is a `SECURITY DEFINER` RPC without `REVOKE`. The app doesn't use it.
 - No migration defines storage policies for `medical_documents`.
 - The DB allows gender values 'other' and 'prefer_not_to_say', but the TS `Gender` type is only 'male' | 'female'.

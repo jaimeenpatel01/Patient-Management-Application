@@ -152,14 +152,14 @@ export default function DashboardScreen() {
         <View style={styles.statsGrid}>
           <StatCard
             title={t('dashboard.activePatients')}
-            value={stats?.['daily'].overview.activePatients.toString() ?? '0'}
+            value={stats?.activePatients.toString() ?? '0'}
             icon="pulse"
             color={Colors.info}
             backgroundColor={Colors.infoLight}
           />
           <StatCard
             title={t('dashboard.patientsTreated')}
-            value={stats?.['daily'].overview.totalPatients.toString() ?? '0'}
+            value={stats?.totalPatients.toString() ?? '0'}
             icon="people"
             color={Colors.primary}
             backgroundColor={Colors.primaryFaded}
@@ -175,12 +175,16 @@ export default function DashboardScreen() {
         <View style={[Shadows.md, styles.monthlyCard]}>
           <View style={styles.monthlyRow}>
             <Text style={styles.monthlyLabel}>{t('dashboard.totalEarnings')}</Text>
-            <Text style={[styles.monthlyValue, { color: Colors.success }]}>₹{stats?.['monthly'].payment.revenue ?? 0}</Text>
+            <Text style={[styles.monthlyValue, { color: Colors.success }]}>
+              ₹{(stats?.totalEarnings ?? 0).toLocaleString()}
+            </Text>
           </View>
           <View style={styles.divider} />
           <View style={styles.monthlyRow}>
-            <Text style={styles.monthlyLabel}>{t('dashboard.totalDue')}</Text>
-            <Text style={[styles.monthlyValue, { color: Colors.warning }]}>₹{stats?.['monthly'].payment.outstanding ?? 0}</Text>
+            <Text style={styles.monthlyLabel}>{t('dashboard.outstanding')}</Text>
+            <Text style={[styles.monthlyValue, { color: Colors.warning }]}>
+              ₹{(stats?.outstanding ?? 0).toLocaleString()}
+            </Text>
           </View>
         </View>
       </View>

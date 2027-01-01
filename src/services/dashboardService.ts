@@ -1,61 +1,24 @@
 import { supabase } from '@/lib/supabase';
 
-export type DashboardFilter = 'daily' | 'weekly' | 'monthly';
-
-export interface OverviewStats {
+/**
+ * The dashboard's summary numbers.
+ *
+ * This used to be three nested windows (daily/weekly/monthly), of which the UI
+ * rendered exactly one — and that one was a rolling 30 days, while the payments
+ * screen showed the calendar month, so the two screens disagreed by design.
+ * Both now read `revenue_statistics`, so there is one definition of earnings.
+ */
+export interface DashboardStats {
   activePatients: number;
   totalPatients: number;
-  collected: number;
-  pending: number;
-}
-
-export interface PaymentStats {
-  totalPatients: number; // For backward compatibility in payment section
-  revenue: number;
+  /** Lifetime collected: SUM(amount_paid). */
+  totalEarnings: number;
+  /** Lifetime owed: SUM(amount - amount_paid). */
   outstanding: number;
-}
-
-export interface DashboardStats {
-  daily: {
-    overview: OverviewStats;
-    payment: PaymentStats;
-  };
-  weekly: {
-    overview: OverviewStats;
-    payment: PaymentStats;
-  };
-  monthly: {
-    overview: OverviewStats;
-    payment: PaymentStats;
-  };
-}
-
-function getFilterDateRange(filter: DashboardFilter): { startDate: Date, endDate: Date } {
-  const now = new Date();
-  const endDate = new Date(now);
-  endDate.setHours(23, 59, 59, 999);
-
-  const startDate = new Date(now);
-  startDate.setHours(0, 0, 0, 0);
-
-  if (filter === 'weekly') {
-    startDate.setDate(now.getDate() - 6);
-  } else if (filter === 'monthly') {
-    startDate.setDate(now.getDate() - 29);
-  }
-
-  return { startDate, endDate };
 }
 
 function formatDate(date: Date): string {
   return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
-}
-
-/** One row of public.dashboard_payment_stats. */
-interface PaymentWindowRow {
-  collected: number | string | null;
-  pending: number | string | null;
-  payment_patients: number | null;
 }
 
 const toNumber = (value: number | string | null | undefined): number => Number(value ?? 0) || 0;
@@ -64,69 +27,33 @@ export async function getDashboardStats(): Promise<{ data: DashboardStats | null
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
-  try {
-    const filters: DashboardFilter[] = ['daily', 'weekly', 'monthly'];
-    const ranges = filters.map((filter) => {
-      const { startDate, endDate } = getFilterDateRange(filter);
-      return { filter, start: formatDate(startDate), end: formatDate(endDate) };
-    });
+  // One request for the whole screen (migration 020). This used to be three:
+  // two `count=exact` head queries against patients and a revenue_statistics
+  // call, all for four numbers shown side by side.
+  //
+  // Aggregating in SQL is also what keeps the money totals correct at all —
+  // PostgREST caps any response at db-max-rows (1000) silently, so summing
+  // payment rows in JS quietly stopped counting the most recent ones.
+  const { data, error } = await supabase.rpc('dashboard_summary').single();
 
-    // The payment windows are aggregated in SQL. Summing them here meant
-    // selecting every payment row, which PostgREST silently truncates at
-    // db-max-rows (1000) — so past that the totals stopped counting the most
-    // recent payments. Each RPC returns a single row instead.
-    const [counts, windows] = await Promise.all([
-      Promise.all([
-        supabase
-          .from('patients')
-          .select('*', { count: 'exact', head: true })
-          .eq('doctor_id', user.id),
-        supabase
-          .from('patients')
-          .select('*', { count: 'exact', head: true })
-          .eq('doctor_id', user.id)
-          .eq('is_active', true),
-      ]),
-      Promise.all(
-        ranges.map((r) =>
-          supabase.rpc('dashboard_payment_stats', { p_start: r.start, p_end: r.end }).single()
-        )
-      ),
-    ]);
+  if (error) return { data: null, error: error.message };
 
-    const [{ count: totalPatientsCount, error: totalErr }, { count: activePatientsCount, error: activeErr }] = counts;
-    if (totalErr) throw new Error(totalErr.message);
-    if (activeErr) throw new Error(activeErr.message);
+  const row = (data ?? {}) as {
+    active_patients: number | null;
+    total_patients: number | null;
+    total_earnings: number | string | null;
+    outstanding: number | string | null;
+  };
 
-    const stats = {} as DashboardStats;
-
-    ranges.forEach((range, i) => {
-      const { data, error } = windows[i];
-      if (error) throw new Error(error.message);
-
-      const row = (data ?? {}) as PaymentWindowRow;
-      const collected = toNumber(row.collected);
-      const pending = toNumber(row.pending);
-
-      stats[range.filter] = {
-        overview: {
-          activePatients: activePatientsCount || 0,
-          totalPatients: totalPatientsCount || 0,
-          collected,
-          pending,
-        },
-        payment: {
-          totalPatients: row.payment_patients ?? 0,
-          revenue: collected,
-          outstanding: pending,
-        },
-      };
-    });
-
-    return { data: stats, error: null };
-  } catch (error: any) {
-    return { data: null, error: error.message };
-  }
+  return {
+    data: {
+      activePatients: row.active_patients ?? 0,
+      totalPatients: row.total_patients ?? 0,
+      totalEarnings: toNumber(row.total_earnings),
+      outstanding: toNumber(row.outstanding),
+    },
+    error: null,
+  };
 }
 
 // ─── Revenue Trend (last N months) ─────────────────────────────

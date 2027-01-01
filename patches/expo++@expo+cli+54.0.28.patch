@@ -1,0 +1,197 @@
+diff --git a/node_modules/expo/node_modules/@expo/cli/build/src/start/doctor/apple/SimulatorAppPrerequisite.js b/node_modules/expo/node_modules/@expo/cli/build/src/start/doctor/apple/SimulatorAppPrerequisite.js
+index 886f915..6cce5dd 100644
+--- a/node_modules/expo/node_modules/@expo/cli/build/src/start/doctor/apple/SimulatorAppPrerequisite.js
++++ b/node_modules/expo/node_modules/@expo/cli/build/src/start/doctor/apple/SimulatorAppPrerequisite.js
+@@ -29,6 +29,13 @@ function _path() {
+     };
+     return data;
+ }
++function _deviceHub() {
++    const data = require("../../platforms/ios/deviceHub");
++    _deviceHub = function() {
++        return data;
++    };
++    return data;
++}
+ const _log = /*#__PURE__*/ _interop_require_wildcard(require("../../../log"));
+ const _Prerequisite = require("../Prerequisite");
+ function _interop_require_default(obj) {
+@@ -114,6 +121,12 @@ const debug = require('debug')('expo:doctor:apple:simulatorApp');
+     return null;
+ }
+ async function getSimulatorAppIdAsync() {
++    // Xcode 27 removed Simulator.app entirely; Device Hub is the simulator UI now. On Xcode 26
++    // and older this resolves to null and the original Simulator.app lookups run unchanged.
++    const deviceHub = await (0, _deviceHub().getDeviceHubAppAsync)();
++    if (deviceHub) {
++        return deviceHub.bundleId;
++    }
+     return await getSimulatorAppIdViaAppleScriptAsync() ?? await getSimulatorAppIdFromBundleAsync();
+ }
+ class SimulatorAppPrerequisite extends _Prerequisite.Prerequisite {
+@@ -124,7 +137,7 @@ class SimulatorAppPrerequisite extends _Prerequisite.Prerequisite {
+             // This error may occur in CI where the users intends to install just the simulators but no Xcode.
+             throw new _Prerequisite.PrerequisiteCommandError('SIMULATOR_APP', "Can't determine id of Simulator app; the Simulator is most likely not installed on this machine. Run `sudo xcode-select -s /Applications/Xcode.app`");
+         }
+-        if (result !== 'com.apple.iphonesimulator' && result !== 'com.apple.CoreSimulator.SimulatorTrampoline') {
++        if (result !== 'com.apple.iphonesimulator' && result !== 'com.apple.CoreSimulator.SimulatorTrampoline' && result !== _deviceHub().DEVICE_HUB_BUNDLE_ID) {
+             throw new _Prerequisite.PrerequisiteCommandError('SIMULATOR_APP', "Simulator is installed but is identified as '" + result + "'; don't know what that is.");
+         }
+         debug(`Simulator app id: ${result}`);
+diff --git a/node_modules/expo/node_modules/@expo/cli/build/src/start/platforms/ios/AppleDeviceManager.js b/node_modules/expo/node_modules/@expo/cli/build/src/start/platforms/ios/AppleDeviceManager.js
+index 725db8a..27a3ab8 100644
+--- a/node_modules/expo/node_modules/@expo/cli/build/src/start/platforms/ios/AppleDeviceManager.js
++++ b/node_modules/expo/node_modules/@expo/cli/build/src/start/platforms/ios/AppleDeviceManager.js
+@@ -53,6 +53,7 @@ function _path() {
+ }
+ const _assertSystemRequirements = require("./assertSystemRequirements");
+ const _ensureSimulatorAppRunning = require("./ensureSimulatorAppRunning");
++const _deviceHub = require("./deviceHub");
+ const _getBestSimulator = require("./getBestSimulator");
+ const _promptAppleDevice = require("./promptAppleDevice");
+ const _simctl = /*#__PURE__*/ _interop_require_wildcard(require("./simctl"));
+@@ -268,6 +269,14 @@ class AppleDeviceManager extends _DeviceManager.DeviceManager {
+     }
+     async activateWindowAsync() {
+         await (0, _ensureSimulatorAppRunning.ensureSimulatorAppRunningAsync)(this.device);
++        const deviceHub = await (0, _deviceHub.getDeviceHubAppAsync)();
++        if (deviceHub) {
++            // ensureSimulatorAppRunningAsync already raised this device's window through the
++            // devices:// deep link, so this only needs to pull Device Hub to the front. Addressed
++            // by bundle id because the process is "DeviceHub" but the display name is "Device Hub".
++            await _osascript().execAsync(`tell application id "${deviceHub.bundleId}" to activate`);
++            return;
++        }
+         // TODO: Focus the individual window
+         await _osascript().execAsync(`tell application "Simulator" to activate`);
+     }
+diff --git a/node_modules/expo/node_modules/@expo/cli/build/src/start/platforms/ios/deviceHub.js b/node_modules/expo/node_modules/@expo/cli/build/src/start/platforms/ios/deviceHub.js
+new file mode 100644
+index 0000000..5861228
+--- /dev/null
++++ b/node_modules/expo/node_modules/@expo/cli/build/src/start/platforms/ios/deviceHub.js
+@@ -0,0 +1,45 @@
++"use strict";
++Object.defineProperty(exports, "__esModule", {
++    value: true
++});
++const path = require("path");
++const _spawnasync = require("@expo/spawn-async");
++const spawnAsync = _spawnasync.default || _spawnasync;
++const debug = require('debug')('expo:start:platforms:ios:deviceHub');
++/**
++ * Xcode 27 removed `Contents/Developer/Applications/Simulator.app` and replaced it with
++ * `Contents/Applications/DeviceHub.app` (bundle id `com.apple.dt.Devices`). Resolve that app
++ * from the active developer dir; returns null on Xcode 26 and older, where Simulator.app still
++ * exists and every caller should keep its original behaviour.
++ */ const DEVICE_HUB_BUNDLE_ID = 'com.apple.dt.Devices';
++let cached;
++async function getDeviceHubAppAsync() {
++    if (cached !== undefined) {
++        return cached;
++    }
++    cached = null;
++    try {
++        const { stdout: developerDir } = await spawnAsync('xcode-select', [
++            '--print-path'
++        ]);
++        // xcode-select points at Xcode.app/Contents/Developer; DeviceHub is a sibling of it.
++        const appPath = path.join(developerDir.trim(), '..', 'Applications', 'DeviceHub.app');
++        const { stdout: bundleId } = await spawnAsync('defaults', [
++            'read',
++            path.join(appPath, 'Contents', 'Info.plist'),
++            'CFBundleIdentifier'
++        ]);
++        if (bundleId.trim()) {
++            cached = {
++                path: appPath,
++                bundleId: bundleId.trim()
++            };
++            debug(`Found Device Hub at ${appPath} (${cached.bundleId})`);
++        }
++    } catch  {
++    // Xcode 26 and older, or xcode-select is unavailable: no Device Hub.
++    }
++    return cached;
++}
++exports.DEVICE_HUB_BUNDLE_ID = DEVICE_HUB_BUNDLE_ID;
++exports.getDeviceHubAppAsync = getDeviceHubAppAsync;
+diff --git a/node_modules/expo/node_modules/@expo/cli/build/src/start/platforms/ios/ensureSimulatorAppRunning.js b/node_modules/expo/node_modules/@expo/cli/build/src/start/platforms/ios/ensureSimulatorAppRunning.js
+index 31296bc..32f5493 100644
+--- a/node_modules/expo/node_modules/@expo/cli/build/src/start/platforms/ios/ensureSimulatorAppRunning.js
++++ b/node_modules/expo/node_modules/@expo/cli/build/src/start/platforms/ios/ensureSimulatorAppRunning.js
+@@ -22,6 +22,7 @@ function _spawnasync() {
+     };
+     return data;
+ }
++const _deviceHub = require("./deviceHub");
+ const _log = /*#__PURE__*/ _interop_require_wildcard(require("../../../log"));
+ const _delay = require("../../../utils/delay");
+ const _errors = require("../../../utils/errors");
+@@ -72,6 +73,22 @@ function _interop_require_wildcard(obj, nodeInterop) {
+     return newObj;
+ }
+ async function ensureSimulatorAppRunningAsync(device, { maxWaitTime } = {}) {
++    const deviceHub = await (0, _deviceHub.getDeviceHubAppAsync)();
++    if (deviceHub) {
++        // The devices:// deep link is what switches Device Hub to `device`, so it has to run even
++        // when Device Hub is already open -- unlike Simulator.app, there is no early return here.
++        // Only the log line is suppressed, so pressing `i` repeatedly stays quiet.
++        if (!await isAppRunningAsync('DeviceHub')) {
++            _log.log(`\u203A Opening the iOS simulator in Device Hub, this might take a moment.`);
++        }
++        await openDeviceHubAsync(deviceHub, device);
++        if (!await waitForAppToStart('DeviceHub', {
++            maxWaitTime
++        })) {
++            throw new _errors.CommandError('SIMULATOR_TIMEOUT', `Device Hub did not open fast enough. Try opening Device Hub first, then running your app.`);
++        }
++        return;
++    }
+     if (await isSimulatorAppRunningAsync()) {
+         return;
+     }
+@@ -86,16 +103,24 @@ async function ensureSimulatorAppRunningAsync(device, { maxWaitTime } = {}) {
+     }
+ }
+ async function waitForSimulatorAppToStart({ maxWaitTime } = {}) {
++    return waitForAppToStart('Simulator', {
++        maxWaitTime
++    });
++}
++async function waitForAppToStart(processName, { maxWaitTime } = {}) {
+     return (0, _delay.waitForActionAsync)({
+         interval: 50,
+         maxWaitTime,
+-        action: isSimulatorAppRunningAsync
++        action: ()=>isAppRunningAsync(processName)
+     });
+ }
+ // I think the app can be open while no simulators are booted.
+ async function isSimulatorAppRunningAsync() {
++    return isAppRunningAsync('Simulator');
++}
++async function isAppRunningAsync(processName) {
+     try {
+-        const zeroMeansNo = (await _osascript().execAsync('tell app "System Events" to count processes whose name is "Simulator"')).trim();
++        const zeroMeansNo = (await _osascript().execAsync(`tell app "System Events" to count processes whose name is "${processName}"`)).trim();
+         if (zeroMeansNo === '0') {
+             return false;
+         }
+@@ -107,6 +132,16 @@ async function isSimulatorAppRunningAsync() {
+     }
+     return true;
+ }
++async function openDeviceHubAsync(deviceHub, device) {
++    const args = [
++        '-a',
++        deviceHub.path
++    ];
++    if (device.udid) {
++        args.push(`devices://device/open?id=${device.udid}`);
++    }
++    await (0, _spawnasync().default)('open', args);
++}
+ async function openSimulatorAppAsync(device) {
+     const args = [
+         '-a',

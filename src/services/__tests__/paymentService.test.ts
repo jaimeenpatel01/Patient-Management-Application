@@ -45,6 +45,7 @@ const makePayment = (overrides: Partial<Payment> = {}): Payment => ({
   patient_id: 'patient-uuid-001',
   attendance_id: null,
   amount: 500,
+  amount_paid: 500,
   payment_type: 'consultation',
   payment_method: 'cash',
   status: 'paid',
@@ -236,6 +237,7 @@ describe('createPayment', () => {
     status: 'paid' as PaymentStatus,
     payment_date: '2024-07-01',
     notes: null,
+    amount_paid: 750,
   };
 
   it('should return null with auth error when user is not authenticated', async () => {
@@ -280,7 +282,7 @@ describe('updatePaymentStatus', () => {
   });
 
   it('should support all PaymentStatus values', async () => {
-    const statuses: PaymentStatus[] = ['paid', 'pending', 'partially_paid', 'cancelled', 'refunded'];
+    const statuses: PaymentStatus[] = ['paid', 'pending', 'partially_paid'];
     for (const status of statuses) {
       mockQueryResult({ data: makePayment({ status }), error: null });
       const result = await updatePaymentStatus('payment-uuid-001', status);
