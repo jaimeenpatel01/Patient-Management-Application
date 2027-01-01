@@ -56,8 +56,21 @@ export const supabase = {
     getUser: jest.fn(() =>
       Promise.resolve({ data: { user: _authUser }, error: null })
     ),
+    getSession: jest.fn(() =>
+      Promise.resolve({
+        data: { session: _authUser ? { user: _authUser } : null },
+        error: null,
+      })
+    ),
   },
   from: jest.fn(() => _chain),
   // RPCs resolve through the same chain, so `.single()` still works.
   rpc: jest.fn(() => _chain),
 };
+
+/**
+ * Mirrors `getCurrentUser` in the real module. Services call this instead of
+ * `supabase.auth.getUser()`, so `mockGetUser(null)` still drives every
+ * "Not authenticated" assertion.
+ */
+export const getCurrentUser = jest.fn(() => Promise.resolve(_authUser));

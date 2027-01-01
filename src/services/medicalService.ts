@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { getCurrentUser, supabase } from '@/lib/supabase';
 import type { Consultation, Diagnosis, Treatment } from '@/types';
 
 // Consultations
@@ -8,7 +8,7 @@ export async function getConsultations(patientId: string): Promise<{ data: Consu
 }
 
 export async function createConsultation(input: Omit<Consultation, 'id' | 'doctor_id' | 'created_at' | 'updated_at'>): Promise<{ data: Consultation | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
   const { data, error } = await supabase.from('consultations').insert({ ...input, doctor_id: user.id }).select().single();
   return { data: (data as Consultation) || null, error: error?.message || null };
@@ -21,7 +21,7 @@ export async function getDiagnoses(consultationId: string): Promise<{ data: Diag
 }
 
 export async function createDiagnosis(input: Omit<Diagnosis, 'id' | 'doctor_id' | 'created_at' | 'updated_at'>): Promise<{ data: Diagnosis | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
   const { data, error } = await supabase.from('diagnoses').insert({ ...input, doctor_id: user.id }).select().single();
   return { data: (data as Diagnosis) || null, error: error?.message || null };
@@ -34,14 +34,14 @@ export async function getTreatments(consultationId: string): Promise<{ data: Tre
 }
 
 export async function createTreatment(input: Omit<Treatment, 'id' | 'doctor_id' | 'created_at' | 'updated_at'>): Promise<{ data: Treatment | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
   const { data, error } = await supabase.from('treatments').insert({ ...input, doctor_id: user.id }).select().single();
   return { data: (data as Treatment) || null, error: error?.message || null };
 }
 
 export async function updateConsultation(id: string, input: Partial<Omit<Consultation, 'id' | 'doctor_id' | 'created_at' | 'updated_at'>>): Promise<{ data: Consultation | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -55,7 +55,7 @@ export async function updateConsultation(id: string, input: Partial<Omit<Consult
 }
 
 export async function deleteConsultation(id: string): Promise<{ error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { error: 'Not authenticated' };
 
   const { error } = await supabase

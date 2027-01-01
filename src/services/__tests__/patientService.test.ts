@@ -7,7 +7,6 @@
  * Tests cover:
  *   getPatients      — auth guard, status filter variants, DB error path, internal paging
  *   getPatientsPage  — auth guard, status scoping, range pagination
- *   searchPatients   — auth guard, happy path, DB error
  *   getPatientById   — auth guard, found, DB error
  *   createPatient    — auth guard, injects doctor_id, DB error
  *   updatePatient    — auth guard, happy path, DB error
@@ -20,13 +19,12 @@ import { mockQueryResult, mockGetUser, supabase } from './__mocks__/supabase';
 
 jest.mock('@/lib/supabase', () => {
   const mock = require('./__mocks__/supabase');
-  return { supabase: mock.supabase };
+  return { supabase: mock.supabase, getCurrentUser: mock.getCurrentUser };
 });
 
 import {
   getPatients,
   getPatientsPage,
-  searchPatients,
   getPatientById,
   createPatient,
   updatePatient,
@@ -189,43 +187,6 @@ describe('getPatients paging', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// searchPatients
-// ─────────────────────────────────────────────────────────────────────────────
-
-describe('searchPatients', () => {
-  it('should return empty array with auth error when user is not authenticated', async () => {
-    mockGetUser(null);
-    const result = await searchPatients('Priya');
-    expect(result).toEqual({ data: [], error: 'Not authenticated' });
-  });
-
-  it('should return matching patients on success', async () => {
-    const patients = [makePatient()];
-    mockQueryResult({ data: patients, error: null });
-    const result = await searchPatients('Priya');
-    expect(result.error).toBeNull();
-    expect(result.data).toHaveLength(1);
-    expect(result.data[0].full_name).toBe('Priya Sharma');
-  });
-
-  it('should return empty array when no patients match', async () => {
-    mockQueryResult({ data: [], error: null });
-    const result = await searchPatients('NonExistent');
-    expect(result).toEqual({ data: [], error: null });
-  });
-
-  it('should return error on DB failure', async () => {
-    mockQueryResult({ data: null, error: { message: 'query timeout' } });
-    const result = await searchPatients('test');
-    expect(result).toEqual({ data: [], error: 'query timeout' });
-  });
-
-  it('should handle null data from DB gracefully', async () => {
-    mockQueryResult({ data: null, error: null });
-    const result = await searchPatients('anything');
-    expect(result).toEqual({ data: [], error: null });
-  });
-});
 
 // ─────────────────────────────────────────────────────────────────────────────
 // getPatientById

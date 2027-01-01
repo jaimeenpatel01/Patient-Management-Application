@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { getCurrentUser, supabase } from '@/lib/supabase';
 
 /**
  * The dashboard's summary numbers.
@@ -24,7 +24,7 @@ function formatDate(date: Date): string {
 const toNumber = (value: number | string | null | undefined): number => Number(value ?? 0) || 0;
 
 export async function getDashboardStats(): Promise<{ data: DashboardStats | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   // One request for the whole screen (migration 020). This used to be three:
@@ -65,7 +65,7 @@ export interface MonthlyRevenuePoint {
 }
 
 export async function getRevenueTrend(monthsBack: number = 6): Promise<{ data: MonthlyRevenuePoint[]; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: [], error: 'Not authenticated' };
 
   try {
@@ -105,12 +105,11 @@ export async function getRevenueTrend(monthsBack: number = 6): Promise<{ data: M
 export interface PatientRetentionStats {
   newPatients: number;
   returningPatients: number;
-  totalActivePatients: number;
 }
 
 export async function getPatientRetentionStats(): Promise<{ data: PatientRetentionStats; error: string | null }> {
-  const empty: PatientRetentionStats = { newPatients: 0, returningPatients: 0, totalActivePatients: 0 };
-  const { data: { user } } = await supabase.auth.getUser();
+  const empty: PatientRetentionStats = { newPatients: 0, returningPatients: 0 };
+  const user = await getCurrentUser();
   if (!user) return { data: empty, error: 'Not authenticated' };
 
   try {
@@ -130,7 +129,7 @@ export async function getPatientRetentionStats(): Promise<{ data: PatientRetenti
     const returningPatients = row.returning_patients ?? 0;
 
     return {
-      data: { newPatients, returningPatients, totalActivePatients: newPatients + returningPatients },
+      data: { newPatients, returningPatients },
       error: null,
     };
   } catch (error: any) {
@@ -163,7 +162,7 @@ export async function getAttendanceInsights(topN: number = 5): Promise<{ data: A
     averageSessionsPerPatient: 0,
     topPatients: [],
   };
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: empty, error: 'Not authenticated' };
 
   try {
@@ -220,7 +219,7 @@ export interface DiagnosisFrequency {
 }
 
 export async function getTopDiagnoses(monthsBack: number = 3, limit: number = 8): Promise<{ data: DiagnosisFrequency[]; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: [], error: 'Not authenticated' };
 
   try {

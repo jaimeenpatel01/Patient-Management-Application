@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { getCurrentUser, supabase } from '@/lib/supabase';
 import type { Patient } from '@/types';
 
 // ─── Fetch all patients for the current doctor ────────────────
@@ -21,7 +21,7 @@ export async function getPatientsPage(
   page = 0,
   pageSize = 20,
 ): Promise<{ data: Patient[]; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: [], error: 'Not authenticated' };
 
   let query = supabase
@@ -64,28 +64,10 @@ export async function getPatients(status: PatientStatusFilter = 'active'): Promi
   return { data: all, error: null };
 }
 
-// ─── Search patients by name or phone ─────────────────────────
-
-export async function searchPatients(query: string): Promise<{ data: Patient[]; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { data: [], error: 'Not authenticated' };
-
-  const { data, error } = await supabase
-    .from('patients')
-    .select('*')
-    .eq('doctor_id', user.id)
-    .eq('is_active', true)
-    .or(`full_name.ilike.%${query}%,phone.ilike.%${query}%`)
-    .order('full_name', { ascending: true });
-
-  if (error) return { data: [], error: error.message };
-  return { data: (data as Patient[]) ?? [], error: null };
-}
-
 // ─── Get a single patient by ID ───────────────────────────────
 
 export async function getPatientById(id: string): Promise<{ data: Patient | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -104,7 +86,7 @@ export async function getPatientById(id: string): Promise<{ data: Patient | null
 export type CreatePatientInput = Omit<Patient, 'id' | 'doctor_id' | 'is_active' | 'created_at' | 'updated_at'>;
 
 export async function createPatient(input: CreatePatientInput): Promise<{ data: Patient | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -125,7 +107,7 @@ export async function createPatient(input: CreatePatientInput): Promise<{ data: 
 export type UpdatePatientInput = Partial<Omit<Patient, 'id' | 'doctor_id' | 'created_at' | 'updated_at'>>;
 
 export async function updatePatient(id: string, input: UpdatePatientInput): Promise<{ data: Patient | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -143,7 +125,7 @@ export async function updatePatient(id: string, input: UpdatePatientInput): Prom
 // ─── Soft-delete a patient (set is_active = false) ────────────
 
 export async function deletePatient(id: string): Promise<{ error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { error: 'Not authenticated' };
 
   const { error } = await supabase

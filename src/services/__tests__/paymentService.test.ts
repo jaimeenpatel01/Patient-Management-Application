@@ -6,7 +6,6 @@
  *   getPaymentsByPatientId — auth guard, happy path, DB error
  *   getRevenueStatistics   — auth guard, aggregation logic (paid/pending/thisMonth), DB error
  *   createPayment          — auth guard, injects doctor_id, DB error
- *   updatePaymentStatus    — auth guard, status transition, DB error
  *   updatePayment          — auth guard, partial update, DB error
  *   deletePayment          — auth guard, hard-delete, DB error
  *
@@ -20,7 +19,7 @@ import { mockQueryResult, mockGetUser, supabase } from './__mocks__/supabase';
 
 jest.mock('@/lib/supabase', () => {
   const mock = require('./__mocks__/supabase');
-  return { supabase: mock.supabase };
+  return { supabase: mock.supabase, getCurrentUser: mock.getCurrentUser };
 });
 
 import {
@@ -28,7 +27,6 @@ import {
   getPaymentsByPatientId,
   getRevenueStatistics,
   createPayment,
-  updatePaymentStatus,
   updatePayment,
   deletePayment,
 } from '@/services/paymentService';
@@ -222,7 +220,6 @@ describe('getRevenueStatistics', () => {
   });
 });
 
-
 // ─────────────────────────────────────────────────────────────────────────────
 // createPayment
 // ─────────────────────────────────────────────────────────────────────────────
@@ -263,40 +260,6 @@ describe('createPayment', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// updatePaymentStatus
-// ─────────────────────────────────────────────────────────────────────────────
-
-describe('updatePaymentStatus', () => {
-  it('should return null with auth error when user is not authenticated', async () => {
-    mockGetUser(null);
-    const result = await updatePaymentStatus('payment-uuid-001', 'paid');
-    expect(result).toEqual({ data: null, error: 'Not authenticated' });
-  });
-
-  it('should return the updated payment on a valid status transition', async () => {
-    const updated = makePayment({ status: 'paid' });
-    mockQueryResult({ data: updated, error: null });
-    const result = await updatePaymentStatus('payment-uuid-001', 'paid');
-    expect(result.error).toBeNull();
-    expect(result.data?.status).toBe('paid');
-  });
-
-  it('should support all PaymentStatus values', async () => {
-    const statuses: PaymentStatus[] = ['paid', 'pending', 'partially_paid'];
-    for (const status of statuses) {
-      mockQueryResult({ data: makePayment({ status }), error: null });
-      const result = await updatePaymentStatus('payment-uuid-001', status);
-      expect(result.error).toBeNull();
-      expect(result.data?.status).toBe(status);
-    }
-  });
-
-  it('should return null and error on DB error', async () => {
-    mockQueryResult({ data: null, error: { message: 'record not found' } });
-    const result = await updatePaymentStatus('bad-id', 'paid');
-    expect(result).toEqual({ data: null, error: 'record not found' });
-  });
-});
 
 // ─────────────────────────────────────────────────────────────────────────────
 // updatePayment (generic partial update)

@@ -1,6 +1,6 @@
-import { supabase } from '@/lib/supabase';
+import { getCurrentUser, supabase } from '@/lib/supabase';
 import { toLocalDateString } from '@/lib/formatters';
-import type { Payment, PaymentStatus, Patient } from '@/types';
+import type { Payment, Patient } from '@/types';
 
 export type PaymentWithPatient = Payment & {
   patient: Pick<Patient, 'full_name' | 'phone'>;
@@ -9,7 +9,7 @@ export type PaymentWithPatient = Payment & {
 // ─── Fetch payments for a doctor ────────────────────────────────
 
 export async function getPayments(page = 0, pageSize = 20, status?: string, dateFilter?: string): Promise<{ data: PaymentWithPatient[]; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: [], error: 'Not authenticated' };
 
   let query = supabase
@@ -49,7 +49,7 @@ export async function getPayments(page = 0, pageSize = 20, status?: string, date
 // ─── Fetch payments for a patient ───────────────────────────────
 
 export async function getPaymentsByPatientId(patientId: string): Promise<{ data: Payment[]; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: [], error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -73,7 +73,7 @@ export interface RevenueStats {
 
 export async function getRevenueStatistics(): Promise<{ data: RevenueStats; error: string | null }> {
   const empty: RevenueStats = { totalPaid: 0, totalPending: 0, thisMonthPaid: 0 };
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: empty, error: 'Not authenticated' };
 
   // Summed in SQL. Reading every payment row and adding them up here meant
@@ -112,7 +112,7 @@ export async function getRevenueStatistics(): Promise<{ data: RevenueStats; erro
 export type CreatePaymentInput = Omit<Payment, 'id' | 'doctor_id' | 'created_at' | 'updated_at'>;
 
 export async function createPayment(input: CreatePaymentInput): Promise<{ data: Payment | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -128,26 +128,8 @@ export async function createPayment(input: CreatePaymentInput): Promise<{ data: 
   return { data: data as Payment, error: null };
 }
 
-// ─── Update payment status ──────────────────────────────────────
-
-export async function updatePaymentStatus(id: string, status: PaymentStatus): Promise<{ data: Payment | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { data: null, error: 'Not authenticated' };
-
-  const { data, error } = await supabase
-    .from('payments')
-    .update({ status })
-    .eq('id', id)
-    .eq('doctor_id', user.id)
-    .select()
-    .single();
-
-  if (error) return { data: null, error: error.message };
-  return { data: data as Payment, error: null };
-}
-
 export async function updatePayment(id: string, input: Partial<Omit<Payment, 'id' | 'doctor_id' | 'created_at' | 'updated_at'>>): Promise<{ data: Payment | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -161,7 +143,7 @@ export async function updatePayment(id: string, input: Partial<Omit<Payment, 'id
 }
 
 export async function deletePayment(id: string): Promise<{ error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { error: 'Not authenticated' };
 
   const { error } = await supabase

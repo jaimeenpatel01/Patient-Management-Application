@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { getCurrentUser, supabase } from '@/lib/supabase';
 import { computeOccurrenceDates, needsTopUp } from '@/lib/recurrence';
 import type {
   Appointment,
@@ -45,7 +45,7 @@ export async function getAppointments(
   page = 0,
   pageSize = 20
 ): Promise<{ data: Appointment[]; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: [], error: 'Not authenticated' };
 
   let query = supabase
@@ -71,7 +71,7 @@ export async function getAppointments(
 }
 
 export async function getAppointmentById(id: string): Promise<{ data: Appointment | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -89,7 +89,7 @@ export async function getAppointmentById(id: string): Promise<{ data: Appointmen
 export async function createAppointmentSeriesRecord(
   input: CreateAppointmentSeriesInput
 ): Promise<{ data: AppointmentSeries | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -106,7 +106,7 @@ export async function updateAppointmentSeries(
   id: string,
   input: Partial<Omit<AppointmentSeries, 'id' | 'created_at' | 'updated_at' | 'doctor_id'>>
 ): Promise<{ data: AppointmentSeries | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -125,7 +125,7 @@ export async function updateAppointmentSeries(
 export async function createAppointment(
   input: Omit<Appointment, 'id' | 'created_at' | 'updated_at' | 'doctor_id' | 'status' | 'patient' | 'series'>
 ): Promise<{ data: Appointment | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -144,7 +144,7 @@ export async function createAppointmentSeries(
   const { data: series, error: seriesError } = await createAppointmentSeriesRecord(input);
   if (seriesError || !series) return { data: null, error: seriesError };
 
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const dates = computeOccurrenceDates({
@@ -187,7 +187,7 @@ export async function updateAppointment(
   id: string,
   input: Partial<Omit<Appointment, 'id' | 'created_at' | 'updated_at' | 'doctor_id' | 'series_id'>>
 ): Promise<{ data: Appointment | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -203,7 +203,7 @@ export async function updateAppointment(
 }
 
 export async function deleteAppointment(id: string): Promise<{ error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { error: 'Not authenticated' };
 
   const { error } = await supabase
@@ -227,7 +227,7 @@ export const SERIES_CANCEL_DELETABLE_STATUSES: AppointmentStatus[] = ['scheduled
  * completed history with it.
  */
 export async function cancelAppointmentSeries(seriesId: string): Promise<{ error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { error: 'Not authenticated' };
 
   const { error: deleteError } = await supabase
@@ -260,7 +260,7 @@ export async function cancelAppointmentSeries(seriesId: string): Promise<{ error
  * called opportunistically (e.g. when the appointments list screen loads).
  */
 export async function topUpSeriesIfNeeded(): Promise<{ error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { error: 'Not authenticated' };
 
   const { data: ongoingSeries, error: seriesError } = await supabase
