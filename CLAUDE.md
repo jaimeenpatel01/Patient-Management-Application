@@ -38,8 +38,8 @@ Before finishing a change, run `npm test`, `npm run lint` and `npx tsc --noEmit`
 > release name and the "What's new" notes ready to paste, without being asked.
 > Write them for physiotherapists using the app — what changed for them — not
 > as a developer changelog: no file names, migrations or internals. Play
-> Console caps release notes at 500 characters per language, and the app ships
-> `en` and `hi`, so supply both.
+> Console caps release notes at 500 characters per language; the app is
+> English-only, so `en-US` is the only listing that needs them.
 
 
 1. Bump `expo.version` in `app.json` (e.g. `2.4.1` → `2.5.0`) and update `APP_VERSION` in `src/constants/options.ts` to match (it's hard-coded and shown on the About screen). Commit both. Every release needs a higher version than the last one shipped, or the update prompt can't tell builds apart. `eas.json` uses `appVersionSource: "remote"` + `autoIncrement`, so EAS bumps the Android `versionCode` itself; it does not bump `version`. `package.json`'s `version` is unused; ignore it.
@@ -159,7 +159,7 @@ src/app/
 ├── patient/           # add, edit/[id], [id]/{index, consultations, payments, documents, add-document}, summary/[id]
 ├── appointment/add    # create/edit a series
 ├── attendance/add  payment/add  consultation/{add, [id]}   # edit via ?id=
-└── profile/           # personal-info, change-password, language, billing-info, reports, data-export, help-support, about
+└── profile/           # personal-info, change-password, appearance, billing-info, reports, data-export, help-support, about
 ```
 
 The root layout redirects users with no session to `/login`, and signed-in users away from auth screens (except reset/forgot-password). A Google user whose profile has no `phone` is redirected to `/complete-profile`.
@@ -182,6 +182,7 @@ Offline-capable: patients, attendances, appointment series and appointments, pay
 Online-only, so these screens use plain services: documents, profile and avatar, `app_settings`, reports (`dashboardService`), data export, account deletion.
 
 Plain services (`src/services/`) are the only code besides `syncEngine` that should call Supabase directly:
+- **Every one of them opens with `getCurrentUser()` from `src/lib/supabase.ts`, never `supabase.auth.getUser()`.** `getUser()` is not cached — it always issues a `GET /auth/v1/user` to validate the JWT server-side, so the 42 call sites that used it made every read and write cost two round trips instead of one. `getCurrentUser()` reads the id `AuthContext` already pushed into `networkState`, falling back to `getSession()` (AsyncStorage, not the network). RLS derives `auth.uid()` from the JWT on the server regardless, so the client-side id only shapes the request and cannot widen access.
 - `patientService.ts`: CRUD. `deletePatient` is a soft delete (`is_active = false`).
   - `getPatientsPage(status, page, pageSize)` is one slice; `getPatients(status)` is every patient and **pages internally** so the row cap can't truncate it. Screens rendering a long list should move to the former.
 - `appointmentService.ts`: series + occurrences.
@@ -205,7 +206,7 @@ Functions return `{ data, error }` with `error` as a readable string (`null` on 
 - `uploadAvatar` returns `{ publicUrl, error }`.
 - `getDocumentUrl` returns `{ url, error }`.
 
-`src/services/offline/index.ts` doesn't re-export the appointments module (import it directly), and `wrappers.ts` is unused.
+`src/services/offline/index.ts` doesn't re-export the appointments module (import it directly). `wrappers.ts` held a pair of generic `withOfflineRead`/`withOfflineWrite` helpers that nothing ever imported; it has been deleted, so write a new `.offline` module the way the existing six are written.
 
 ### Aggregate in SQL, never in the client
 
@@ -289,8 +290,8 @@ transformSync(src, { parserOpts: { plugins: ['typescript', 'jsx'] },
 ```
 
 The payment path (`(tabs)/payments`, `(tabs)/index`, `payment/add`,
-`patient/[id]/payments`) compiles cleanly; keep it that way. Fifteen other
-files still bail out, six of them animation components using the
+`patient/[id]/payments`) compiles cleanly; keep it that way. Fourteen other
+files still bail out, seven of them animation components using the
 `useRef(new Animated.Value())` idiom.
 
 Why it matters beyond wasted renders: `ListHeaderComponent` is rendered as
@@ -336,7 +337,7 @@ React Contexts only (no Redux/Zustand), in `src/contexts/`:
   - signIn, signUp, signInWithGoogle, signOut, and the reset-password OTP flow.
   - The profile is cached for offline startup.
   - Access it via `useAuth()` from `src/hooks/useAuth.ts`.
-- **NetworkContext:** NetInfo listener, triggers sync, exposes `isOnline` / `pendingSyncCount` / `isSyncing` via `useNetwork()`. No screen shows sync state yet.
+- **NetworkContext:** despite the name, no longer a React context — just `NetworkProvider`, which runs the NetInfo listener, keeps the `networkState` singleton current and triggers sync. It used to publish `isOnline`/`pendingSyncCount`/`isSyncing`/`lastSyncedAt` through a context and a `useNetwork()` hook that no screen ever consumed, costing an AsyncStorage read per mount and a re-render of the whole app subtree on every connectivity change. Offline code reads `getIsOnline()`/`getUserId()` from `src/lib/networkState.ts` instead. If a screen ever needs to show sync state, give it its own context rather than reviving this one.
 - **AlertContext:** `useAlert().showAlert()` for confirmations; rendered by `CustomAlert`. Use it instead of `Alert.alert`.
 - **ToastContext:** `useToast()` for transient success/error/warning messages.
 - **ThemeContext:** `useTheme()` for `Colors`/`Shadows`/`mode`/`setMode`. Outermost provider (inside `SafeAreaProvider`) so `CustomAlert` and `Toast` are themed. See Dark mode below.
@@ -347,13 +348,6 @@ React Contexts only (no Redux/Zustand), in `src/contexts/`:
 - Sign in with Apple (iOS only) uses `expo-apple-authentication`'s `signInAsync` and then `supabase.auth.signInWithIdToken({ provider: 'apple' })`, in `signInWithApple()` in `AuthContext.tsx`. See **iOS** above for why its name-backfill only fires once per account, ever.
 - Password reset: `resetPasswordForEmail`, then the user enters the emailed code (`verifyOtp`), then `updateUser`.
 - Account deletion invokes the `delete-account` Edge Function (`supabase/functions/delete-account`, Deno, `verify_jwt = false`; it verifies the JWT itself). The function removes avatar and document files, then the auth user. Rows cascade.
-
-### i18n
-
-- i18next with `en` and `hi` (`src/lib/i18n.ts`, `src/lib/locales/*.json`). `src/lib/i18n.ts` is imported first in the root layout.
-- The language is chosen on `profile/language.tsx` and persisted in AsyncStorage (`app_language`). There's no device-locale detection.
-- Coverage is partial: only the tabs layout, Dashboard, Patients, Login, Language and ProfileMenu use `useTranslation`.
-- When you add strings to a translated screen, add keys to **both** locale files.
 
 ### UI / design system
 

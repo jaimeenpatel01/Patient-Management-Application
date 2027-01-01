@@ -63,7 +63,6 @@ Built with React Native (Expo SDK 54) and Supabase. Shipped on Android via Googl
 
 **Platform**
 - **Offline-first:** patients, appointments, attendance, payments and consultations can be read and edited offline. Changes are queued and synced when the device reconnects.
-- **Languages:** English and Hindi. Coverage is partial: some screens are still English-only.
 - **Update prompts:** a soft (dismissible) or hard (blocking) update prompt, controlled remotely from the admin portal.
 
 ## Tech stack
@@ -75,7 +74,6 @@ Built with React Native (Expo SDK 54) and Supabase. Shipped on Android via Googl
 | Backend | Supabase: PostgreSQL with Row-Level Security, Auth, Storage, Edge Functions (Deno) |
 | Local storage | AsyncStorage for the session, offline cache and sync queue |
 | Documents | `expo-print` (PDF), `expo-sharing`, `expo-file-system`, image and document pickers |
-| i18n | i18next and react-i18next |
 | Testing | Jest with ts-jest |
 | Builds | EAS Build. GitHub Actions builds release APKs. |
 
@@ -167,12 +165,12 @@ src/
 │   ├── patient/         # add, edit, detail, consultations, payments, documents, summary
 │   ├── appointment/     # create/edit series
 │   ├── attendance/  payment/  consultation/
-│   └── profile/         # personal info, password, language, billing, reports, export, help, about
+│   └── profile/         # personal info, password, appearance, billing, reports, export, help, about
 ├── components/          # UpdateRequiredModal, SplashScreen, ui/ (shared components)
 ├── constants/           # theme.ts (design tokens), options.ts (form options)
 ├── contexts/            # Auth, Network, Alert, Toast
-├── hooks/               # useAuth, useNetwork
-├── lib/                 # supabase client, i18n, offline cache + sync, formatters, validators, ...
+├── hooks/               # useAuth, useTabBarMetrics
+├── lib/                 # supabase client, offline cache + sync, formatters, validators, ...
 ├── services/            # Supabase data access (one file per entity)
 │   └── offline/         # offline-aware wrappers used by screens
 └── types/               # shared TypeScript types
@@ -262,7 +260,6 @@ A local-only web console in [`admin/`](admin/) for viewing users and usage stats
 - Migrations `016_*` and `017_*` each have two files with the same version number. Renumber them before relying on `supabase db reset` or migration history.
 - `delete_user()` (migration 009) is a leftover `SECURITY DEFINER` function with no `REVOKE`. The app uses the `delete-account` Edge Function instead, so drop or lock down this function.
 - No migration defines storage policies for `medical_documents`, and no migration creates the buckets.
-- Hindi translations cover only some screens.
 
 ## License
 
