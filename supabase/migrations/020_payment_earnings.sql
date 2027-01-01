@@ -149,5 +149,27 @@ $$;
 -- ─── Retire the dashboard's rolling windows ──────────────────────────────────
 -- The dashboard asked for daily, weekly and monthly windows and rendered only
 -- the monthly one. It now reads revenue_statistics like the payments screen.
-
-DROP FUNCTION IF EXISTS public.dashboard_payment_stats(date, date);
+--
+-- `dashboard_payment_stats` is therefore dead to this version of the app — but
+-- it is NOT dead to the version already on people's phones. 2.5.1 calls it on
+-- every dashboard focus and rethrows the error, so dropping it here would take
+-- out the dashboard of every user who has not yet updated.
+--
+-- That matters because of the order these have to be applied in. The migration
+-- has to reach production *before* the build that needs `dashboard_summary`
+-- and `amount_paid`, which means there is necessarily a window where the new
+-- schema is serving the old app. Keeping this function alive is what makes
+-- that window safe, and it costs nothing: 019 still defines it, nothing in
+-- this file changes what it returns.
+--
+--   DROP FUNCTION IF EXISTS public.dashboard_payment_stats(date, date);
+--
+-- Drop it in a later migration once the 2.5.1 installs have drained — the
+-- admin portal's App update tab reports who is still on an old version.
+--
+-- Note `revenue_trend` above cannot be preserved the same way: both versions
+-- of the app call it under the same name and signature, so 2.5.1's reports
+-- screen will pick up the new earnings definition (SUM(amount_paid) rather
+-- than SUM(amount)) as soon as this runs. Fully-paid rows are backfilled to
+-- amount_paid = amount and so are unchanged; only 'partially_paid' rows move,
+-- and they move toward the definition the app is adopting anyway.
