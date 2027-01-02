@@ -9,6 +9,7 @@ import type { NativeStackHeaderProps } from '@react-navigation/native-stack';
 
 import { BorderRadius, Spacing, Typography, makeStyles, useTheme } from '@/constants/theme';
 import { withAlpha } from '@/lib/colorUtils';
+import { OfflineBanner } from '@/components/ui/OfflineBanner';
 
 const ROW_HEIGHT = 40;
 const BACK_BUTTON_SIZE = 36;
@@ -35,36 +36,42 @@ export function ScreenHeader({ title, onBack, right }: ScreenHeaderProps) {
   const insets = useSafeAreaInsets();
 
   return (
-    <LinearGradient
-      colors={[Colors.primaryFill, Colors.primaryDeep]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={[styles.hero, { paddingTop: insets.top }]}
-    >
-      {/* The hero is dark in both themes, so the root layout's light/dark bar
-          setting is wrong over it. */}
-      <StatusBar style="light" />
+    <View>
+      <LinearGradient
+        colors={[Colors.primaryFill, Colors.primaryDeep]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[styles.hero, { paddingTop: insets.top }]}
+      >
+        {/* The hero is dark in both themes, so the root layout's light/dark bar
+            setting is wrong over it. */}
+        <StatusBar style="light" />
 
-      <View style={styles.row}>
-        {onBack ? (
-          <TouchableOpacity
-            onPress={onBack}
-            hitSlop={8}
-            style={styles.back}
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-          >
-            <Ionicons name="arrow-back" size={20} color={Colors.textInverse} />
-          </TouchableOpacity>
-        ) : null}
+        <View style={styles.row}>
+          {onBack ? (
+            <TouchableOpacity
+              onPress={onBack}
+              hitSlop={8}
+              style={styles.back}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+            >
+              <Ionicons name="arrow-back" size={20} color={Colors.textInverse} />
+            </TouchableOpacity>
+          ) : null}
 
-        <Text style={[styles.title, onBack ? styles.titleWithBack : null]} numberOfLines={1}>
-          {title}
-        </Text>
+          <Text style={[styles.title, onBack ? styles.titleWithBack : null]} numberOfLines={1}>
+            {title}
+          </Text>
 
-        {right}
-      </View>
-    </LinearGradient>
+          {right}
+        </View>
+      </LinearGradient>
+
+      {/* Below the hero's rounded corner, above the screen: it grows the header
+          rather than covering anything, so no screen has to know about it. */}
+      <OfflineBanner />
+    </View>
   );
 }
 

@@ -12,15 +12,17 @@
  * `pendingSyncCount`, `isSyncing` and `lastSyncedAt`, none of which any screen
  * ever rendered; tracking them meant an AsyncStorage read on mount plus a
  * re-render of the whole app subtree on every connectivity change and every
- * sync, for nobody. When a screen does need to show sync state, give it its own
- * context rather than reviving this one.
+ * sync, for nobody. When a screen does need to show sync state, it gets its own
+ * context rather than reviving this one — `ConnectionStatusContext`, which the
+ * offline strip subscribes to and nothing else does.
  */
 
 import React, { useEffect, useRef } from 'react';
 import NetInfo from '@react-native-community/netinfo';
 
-import { setIsOnline, setUserId } from '@/lib/networkState';
+import { setIsOnline, setIsSyncing, setPendingCount, setUserId } from '@/lib/networkState';
 import { processQueue } from '@/lib/syncEngine';
+import * as syncQueue from '@/lib/syncQueue';
 import * as offlineCache from '@/lib/offlineCache';
 
 // ─── Cache warming ─────────────────────────────────────────────────────────────
@@ -79,7 +81,26 @@ export function NetworkProvider({ children, userId }: NetworkProviderProps) {
         // Just came back online — trigger sync. Nothing awaits this, so the
         // catch is what keeps a replay failure from surfacing as an unhandled
         // rejection; processQueue already tallies per-entry failures itself.
-        processQueue().catch(() => {});
+        //
+        // The queue length and the in-flight flag are published so the offline
+        // strip can say "Syncing 3 changes" and then "all changes saved" —
+        // that confirmation is the only moment a doctor learns the work they
+        // did offline survived. The count is read before the replay starts,
+        // because processQueue() empties the queue as it goes.
+        syncQueue
+          .getAll()
+          .then((entries) => {
+            setPendingCount(entries.length);
+            setIsSyncing(true);
+            return processQueue();
+          })
+          .catch(() => {})
+          .then(() => {
+            // Count first: the strip keeps the number it was given when the
+            // replay started, and clearing the flag is what ends it.
+            setPendingCount(0);
+            setIsSyncing(false);
+          });
       }
 
       if (online && !cacheWarmed.current) {

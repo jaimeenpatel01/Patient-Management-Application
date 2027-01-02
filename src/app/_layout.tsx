@@ -16,6 +16,7 @@ import { AlertProvider } from '@/contexts/AlertContext';
 import { ToastProvider } from '@/contexts/ToastContext';
 import { NetworkProvider } from '@/contexts/NetworkContext';
 import { ThemeProvider, useTheme } from '@/contexts/ThemeContext';
+import { ConnectionStatusProvider } from '@/contexts/ConnectionStatusContext';
 import { OnboardingProvider, useOnboarding } from '@/contexts/OnboardingContext';
 import { CustomAlert } from '@/components/ui/CustomAlert';
 import { Toast } from '@/components/ui/Toast';
@@ -24,6 +25,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { LoadingScreen } from '@/components/ui/LoadingScreen';
 import AnimatedSplash from '@/components/SplashScreen';
 import { UpdateRequiredModal } from '@/components/UpdateRequiredModal';
+import { UpdateReadyBanner } from '@/components/ui/UpdateReadyBanner';
+import { useOtaUpdate } from '@/hooks/useOtaUpdate';
 import { getAppSettings } from '@/services/appSettingsService';
 import { isVersionBelow } from '@/lib/version';
 
@@ -215,6 +218,11 @@ function ThemedRoot() {
   const [showSplash, setShowSplash] = useState(true);
   const [nativeSplashHidden, setNativeSplashHidden] = useState(false);
   const updateGate = useUpdateGate();
+  // Over-the-air updates. Entirely separate from `updateGate` above: that one
+  // is the Play Store prompt, driven by `min_app_version` in the admin portal,
+  // and means the installed NATIVE build is too old. This one only ever swaps
+  // the JS bundle. See CLAUDE.md, "OTA updates".
+  const ota = useOtaUpdate();
 
   // Hold the native splash until the stored preference has resolved, so the
   // animated JS splash never paints in the wrong scheme. `AnimatedSplash` is
@@ -268,9 +276,14 @@ function ThemedRoot() {
           <ToastProvider>
             <AuthProvider>
               <NetworkProviderWithAuth>
-                <OnboardingProvider>
-                  <RootNavigator />
-                </OnboardingProvider>
+                {/* Drives the offline strip in ScreenHeader and the (auth)
+                    stack. Inside NetworkProvider, which is what writes the
+                    connectivity this reads. */}
+                <ConnectionStatusProvider>
+                  <OnboardingProvider>
+                    <RootNavigator />
+                  </OnboardingProvider>
+                </ConnectionStatusProvider>
               </NetworkProviderWithAuth>
             </AuthProvider>
             <Toast />
@@ -285,6 +298,14 @@ function ThemedRoot() {
           currentVersion={updateGate.currentVersion}
           minVersion={updateGate.minVersion}
           onDismiss={updateGate.dismiss}
+        />
+
+        {/* Held back while the store prompt or the splash is up: one update
+            message at a time, and never over the launch animation. */}
+        <UpdateReadyBanner
+          visible={ota.visible && !updateGate.visible && !showSplash}
+          onRestart={ota.restart}
+          onDismiss={ota.dismiss}
         />
 
         {/* Animated JS splash rendered on top of everything */}
