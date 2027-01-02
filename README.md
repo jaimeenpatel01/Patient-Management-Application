@@ -20,6 +20,7 @@ Built with React Native (Expo SDK 54) and Supabase. Shipped on Android via Googl
 - [Database](#database)
 - [Testing](#testing)
 - [Building and releasing](#building-and-releasing)
+- [Over-the-air updates](#over-the-air-updates)
 - [Admin portal](#admin-portal)
 - [Security](#security)
 - [Known issues](#known-issues)
@@ -153,6 +154,9 @@ Google Sign-In needs a native build (`npm run android` or an EAS development bui
 | `npm run db:reset` | Wipe the local DB and re-apply all migrations. |
 | `npm run db:new <name>` | Create a new migration file. |
 | `npm run admin:dev` / `admin:prod` | Local admin portal against the dev or production DB. |
+| `npm run ota:production` / `ota:preview` | Publish an over-the-air JS update. Add `-- -m "message"`. |
+| `npm run ota:list` | Show published updates per branch. |
+| `npm run ota:rollback` | Republish the update before the latest. |
 
 ## Project structure
 
@@ -242,6 +246,50 @@ eas build --platform android --profile production --local --non-interactive   # 
    - **Hard:** blocks the app. Use it only for breaking changes, and only after the new version is installable.
 
 **CI:** pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds a preview APK on EAS and attaches it to a GitHub Release. It needs the `EXPO_TOKEN` repository secret.
+
+## Over-the-air updates
+
+Small JavaScript-only changes — a copy fix, a layout tweak, a bug in a screen —
+ship without a Play Store release, through [EAS Update](https://docs.expo.dev/eas-update/introduction/).
+
+```bash
+npm run ota:production -- -m "Fix the payments date filter"
+```
+
+Installed apps check on launch and when brought back to the foreground (at most
+once every 30 minutes), download in the background, and then offer a
+**Restart** card. Dismissing it keeps the update and applies it on the next
+cold start; nothing is ever reloaded mid-use.
+
+**Two rules decide whether a change can go out this way.**
+
+1. **Don't bump the version.** `runtimeVersion` follows `app.json`'s `version`,
+   so an update published at 2.5.2 is only ever offered to installs of 2.5.2.
+   Bumping the version first means the update reaches nobody.
+2. **JavaScript only.** Anything native needs a new build and a version bump: a
+   new dependency with native code, permissions, the icon or splash, plugin
+   config, `patches/`, `plugins/`, and the `EXPO_PUBLIC_*` values, which are
+   baked in at build time.
+
+If an update turns out to be bad, `npm run ota:rollback` republishes the
+previous one; devices pick it up on their next check. A risky change can go out
+to a fraction of users first with `eas update --channel production
+--rollout-percentage 10`.
+
+One publish covers both platforms: `eas update` defaults to `--platform all`,
+and nothing in the updates config is iOS- or Android-specific. Apple allows
+JavaScript updates under App Store guideline 3.3.2.
+
+Channels are pinned per build profile in `eas.json` (`development`, `preview`,
+`production`). The About screen shows the update id alongside the version
+(`2.5.2 · update a1b2c3d`) so a support call can tell two installs apart.
+
+> **Updates only reach builds that contain `expo-updates`.** Builds already on
+> Play Store do not, and never will. 2.5.2 has not been built yet, so the 2.5.2
+> release made from this commit is the first one that can receive an update.
+
+`.github/workflows/ota-update.yml` publishes from Actions → **Publish OTA
+update**, running the tests and the typecheck first.
 
 ## Admin portal
 

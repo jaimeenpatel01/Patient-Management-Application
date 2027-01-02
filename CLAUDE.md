@@ -15,9 +15,17 @@ npx tsc --noEmit        # Typecheck. Errors under supabase/functions/ are expect
 eas build --platform android --profile preview      # Internal APK
 eas build --platform android --profile production   # Play Store AAB
 eas build --platform android --profile production --local --non-interactive  # .aab built on this machine (~20 min; writes build-<timestamp>.aab to the repo root, git-ignored)
+
+npm run ota:production -- -m "…"   # Over-the-air JS update to installs on the CURRENT app.json version
+npm run ota:list                   # What is published, per branch
+npm run ota:rollback               # Republish the update before the latest
 ```
 
 **Never start a build without asking about the version first — see below.**
+
+**A JS-only fix may not need a build at all — see OTA updates below.** Those
+ship without touching `app.json`'s `version`, and bumping it would stop the
+update reaching anyone.
 
 Before finishing a change, run `npm test`, `npm run lint` and `npx tsc --noEmit`.
 
@@ -49,7 +57,123 @@ Before finishing a change, run `npm test`, `npm run lint` and `npx tsc --noEmit`
    - **Hard:** only for breaking changes. It blocks the app until they update, so never use it before the version is installable.
    - Routine releases need no change there.
 
-CI: pushing a `v*` tag runs `.github/workflows/release.yml`, which builds the `preview` APK on EAS and attaches it to a GitHub Release (needs the `EXPO_TOKEN` secret).
+CI: pushing a `v*` tag runs `.github/workflows/release.yml`, which builds the `preview` APK on EAS and attaches it to a GitHub Release (needs the `EXPO_TOKEN` secret). `.github/workflows/ota-update.yml` publishes an over-the-air update and is manual-dispatch only, for the reason given below.
+
+### OTA updates (EAS Update)
+
+**Two ways to ship, and they are not interchangeable.**
+
+| | Over-the-air update | Play Store release |
+|---|---|---|
+| Changes | JavaScript and the assets bundled with it | anything, including native code |
+| Ships with | `npm run ota:production -- -m "…"` | `eas build` + Play Console |
+| Reaches users | within `UPDATE_CHECK_THROTTLE_MS` (30 min), applied on restart | when they update from Play Store |
+| `app.json` `version` | **must not change** | **must** be bumped |
+| Announced by | nothing — it is silent | the `min_app_version` prompt in the admin portal |
+
+`runtimeVersion` is `{ "policy": "appVersion" }`, so the runtime version *is*
+`app.json`'s `version`. An update published while that says `2.5.2` is offered
+to installs of 2.5.2 and to nothing else. That is the safety net, and it is
+also the rule that catches people out: **bump the version and the update
+reaches nobody**, because no installed build is on the new runtime version any
+more. A JS-only fix keeps the version exactly where it is.
+
+What cannot go out over the air, because it is native: a new Expo module or any
+other dependency with native code, anything in `app.json` outside the JS bundle
+(permissions, the icon, the splash colour, `orientation`, a plugin's config),
+`patches/`, `plugins/`, and the `EXPO_PUBLIC_*` values, which are inlined at
+build time. Changing one of those and publishing an update produces a bundle
+that expects native code the installed app does not have. Build and release
+instead.
+
+**OTA reaches a build only if `expo-updates` was compiled into it.** 2.5.2 is
+committed but not yet built or shipped, so the 2.5.2 artifact made from this
+commit is the first one that can receive updates — no extra version bump is
+needed to get there. Every build already in the wild is deaf to `eas update`
+for good; those users have to install from Play Store.
+Until 2.5.2 is live, `eas update --channel production` publishes into a channel
+nobody is listening on.
+
+Commands:
+
+```bash
+npm run ota:production -- -m "Fix the payments date filter"   # publish to the production channel
+npm run ota:preview -- -m "…"                                 # publish to internal APK testers
+npm run ota:list                                              # what is published, per branch
+npm run ota:rollback                                          # republish the update before the latest
+```
+
+`.github/workflows/ota-update.yml` does the same from Actions → **Publish OTA
+update** (manual dispatch — an OTA update has no version bump and therefore no
+tag to fire on). It runs `npm test` and the typecheck first, which is the point
+of using it: a bad bundle published here reaches every install of the current
+version within half an hour.
+
+**Both platforms, one update.** Nothing in the `updates` block or
+`runtimeVersion` is platform-specific — prebuild turns the same values into
+`Expo.plist`'s `EXUpdatesURL` / `EXUpdatesRuntimeVersion` /
+`EXUpdatesCheckOnLaunch` / `EXUpdatesLaunchWaitMs` on iOS and into
+`AndroidManifest.xml` meta-data on Android. `eas update` defaults to
+`--platform all`, so one publish serves both. They share a runtime-version lane
+too, because `app.json` sets no `ios.version` override; adding one would split
+the lanes and mean two separate updates.
+
+Apple permits this: guideline 3.3.2 allows downloading interpreted code that
+does not change the app's primary purpose, which is exactly what a JS bundle
+is. Two things follow once iOS actually ships:
+- **Don't publish to `production` while a build of the same version is in App
+  Review.** The reviewer's device is on that channel and will pull the update,
+  so they would not be reviewing the binary that was submitted.
+- TestFlight builds made with the `production` profile are on the `production`
+  channel and receive production updates like any other install.
+
+Channels are set per build profile in `eas.json` (`development`, `preview`,
+`production`) and a build is pinned to its channel at build time. A channel
+comes into existence with the first build that names it, so the first
+`eas update --channel production` has to come *after* a production build has
+run — before that the channel does not exist and the command fails. (Publish
+with `--branch <name>` if you ever need to create one ahead of a build.)
+
+Publishing rules:
+- **Test the bundle before publishing it.** `npm test`, `npm run lint` and
+  `npx tsc --noEmit`, same as any change — but the consequence is different.
+  A broken commit on `main` waits for the next release; a broken update is
+  live. `npm run ota:rollback` is the way back, and it still takes a restart
+  on each device to land.
+- **Roll out a risky change with `--rollout-percentage`.** `eas update
+  --channel production --rollout-percentage 10` reaches a tenth of installs.
+- Publish from a clean tree on the commit you mean to ship. The bundle comes
+  from the working directory, not from git.
+
+In the app:
+- `src/lib/otaUpdates.ts` — the state machine and the throttle, pure and
+  unit-tested. `src/hooks/useOtaUpdate.ts` is the part that touches
+  `expo-updates`; `src/components/ui/UpdateReadyBanner.tsx` is the prompt.
+- The app never blocks on an update. `app.json` sets
+  `fallbackToCacheTimeout: 0` and `checkAutomatically: "ON_ERROR_RECOVERY"`, so
+  the native layer launches on the bundle already on disk and only checks by
+  itself while recovering from a crash on launch — that is the automatic
+  rollback to the embedded bundle if a published update cannot boot. Everything
+  else is the hook: check on launch and on foreground, download in the
+  background, then *ask*. A doctor mid-consultation is never reloaded out from
+  under; dismissing keeps the bundle and applies it on the next cold start.
+- A check that never reached the server does **not** burn the throttle window,
+  because `networkState` reports online until NetInfo says otherwise and the
+  launch check of an app opened with no signal therefore always fails. A failed
+  *download* does burn it — the server answered, so retrying the whole bundle
+  every foreground would be expensive.
+- **The About screen shows `2.5.2 · update a1b2c3d` once an update is
+  applied** (`getVersionLabel()` in `src/lib/buildInfo.ts`). It has to: two
+  phones both reporting 2.5.2 can be running different JavaScript, and the
+  update id is the only way to tell which during a support call.
+- `APP_VERSION` in `src/constants/options.ts` still mirrors `app.json`'s
+  `version` and is still bumped only for a store release.
+
+**The `min_app_version` prompt is untouched and still means "install a new
+build".** Don't reach for it to announce an OTA update — the doctor has
+nothing to go and install, and the prompt links to the Play Store listing.
+`UpdateRequiredModal` and `UpdateReadyBanner` are suppressed against each other
+in `ThemedRoot` so only one update message is ever on screen.
 
 ### iOS
 
@@ -183,7 +307,25 @@ Online-only, so these screens use plain services: documents, profile and avatar,
 
 Plain services (`src/services/`) are the only code besides `syncEngine` that should call Supabase directly:
 - **Every one of them opens with `getCurrentUser()` from `src/lib/supabase.ts`, never `supabase.auth.getUser()`.** `getUser()` is not cached — it always issues a `GET /auth/v1/user` to validate the JWT server-side, so the 42 call sites that used it made every read and write cost two round trips instead of one. `getCurrentUser()` reads the id `AuthContext` already pushed into `networkState`, falling back to `getSession()` (AsyncStorage, not the network). RLS derives `auth.uid()` from the JWT on the server regardless, so the client-side id only shapes the request and cannot widen access.
-- `patientService.ts`: CRUD. `deletePatient` is a soft delete (`is_active = false`).
+- `patientService.ts`: CRUD. **`deletePatient` is a hard delete** — the row goes
+  and `ON DELETE CASCADE` takes attendances, appointment series and
+  appointments, consultations, diagnoses, treatments, payments and document
+  metadata with it (migration `023` repairs any FK missing the cascade). The
+  files behind those documents are removed from the `medical_documents` bucket
+  **before** the row delete, because the cascade takes their `storage_path`
+  away; that removal is best-effort, so a storage failure can't leave a doctor
+  unable to delete a patient. Deleting means deleting — the doctor asked for
+  the record to be gone.
+  - **`is_active` is not a deleted flag.** It is the Active/Inactive toggle on
+    the Patients tab and the `status` filter behind it; don't reuse it for
+    deletion.
+  - The offline wrapper mirrors the cascade on the cache: `removePatientData`
+    (`offlineCache.ts`) scans the `@cache:` keys and drops the patient's
+    record, its row in every collection, every `by:patient_id:<id>` relation
+    list and every cached child row, and `removeForPatient` (`syncQueue.ts`)
+    drops queued writes for that patient so a replay can't resurrect it. A
+    patient created offline and deleted before it ever synced enqueues **no**
+    delete — that ID never reached the server.
   - `getPatientsPage(status, page, pageSize)` is one slice; `getPatients(status)` is every patient and **pages internally** so the row cap can't truncate it. Screens rendering a long list should move to the former.
 - `appointmentService.ts`: series + occurrences.
   - `createAppointmentSeries` generates occurrences with `src/lib/recurrence.ts`.
@@ -313,10 +455,23 @@ The Appointments tab is two segments, not one endless list, because an unbounded
 
 ### Forced update prompt
 
+**This is the *store* update prompt, not the OTA one.** It means the installed
+native build is too old and the doctor has to go and install a new one. A
+JavaScript fix delivered over the air needs nothing here — see **OTA updates**
+above, and `UpdateReadyBanner` for its (non-blocking) prompt. The two are
+suppressed against each other in `ThemedRoot` so only one is ever on screen.
+
 `useUpdateGate()` in `src/app/_layout.tsx` runs once per launch, before and independent of auth.
 - It compares the installed version with `min_app_version` in the singleton `app_settings` table (migrations 014/015, readable by anyone). The installed version is `Constants.expoConfig.version`, i.e. `app.json`'s `version` at build time.
 - If the app is older, it shows `src/components/UpdateRequiredModal.tsx`. The prompt is hard when `force_update` is true (no dismiss, back button disabled) and soft otherwise ("Remind me later", hidden until the next launch).
-- The modal opens the Play Store listing.
+- The modal opens the store listing for the platform it is running on —
+  `storeListing()` in `src/lib/storeLink.ts` (unit-tested). Android goes to
+  Play Store by package, iOS to the App Store by **numeric** id
+  (`submit.production.ios.ascAppId` in `eas.json`); an App Store link built
+  from the bundle identifier resolves to nothing. Each platform tries the
+  native store scheme first and falls back to https, because `openURL` rejects
+  when no app has registered the scheme — every simulator, and any Android
+  device without Play Store.
 - If the settings can't be fetched, no prompt is shown; a backend problem never locks users out.
 
 Version comparison is in `src/lib/version.ts`. Manage the values from the admin portal, not SQL.
@@ -337,7 +492,8 @@ React Contexts only (no Redux/Zustand), in `src/contexts/`:
   - signIn, signUp, signInWithGoogle, signOut, and the reset-password OTP flow.
   - The profile is cached for offline startup.
   - Access it via `useAuth()` from `src/hooks/useAuth.ts`.
-- **NetworkContext:** despite the name, no longer a React context — just `NetworkProvider`, which runs the NetInfo listener, keeps the `networkState` singleton current and triggers sync. It used to publish `isOnline`/`pendingSyncCount`/`isSyncing`/`lastSyncedAt` through a context and a `useNetwork()` hook that no screen ever consumed, costing an AsyncStorage read per mount and a re-render of the whole app subtree on every connectivity change. Offline code reads `getIsOnline()`/`getUserId()` from `src/lib/networkState.ts` instead. If a screen ever needs to show sync state, give it its own context rather than reviving this one.
+- **NetworkContext:** despite the name, no longer a React context — just `NetworkProvider`, which runs the NetInfo listener, keeps the `networkState` singleton current and triggers sync. It used to publish `isOnline`/`pendingSyncCount`/`isSyncing`/`lastSyncedAt` through a context and a `useNetwork()` hook that no screen ever consumed, costing an AsyncStorage read per mount and a re-render of the whole app subtree on every connectivity change. Offline code reads `getIsOnline()`/`getUserId()` from `src/lib/networkState.ts` instead. `networkState` also publishes changes (`subscribe`/`getSnapshot`, for `useSyncExternalStore`), so anything that needs to *render* connectivity subscribes to the singleton rather than opening a second NetInfo listener.
+- **ConnectionStatusContext:** the offline strip's state machine, and the one thing the rule above allows — a narrow context rather than a revived `NetworkContext`, with `OfflineBanner` as its only consumer, so a connectivity change re-renders the strip and nothing else. See **Offline status strip** below.
 - **AlertContext:** `useAlert().showAlert()` for confirmations; rendered by `CustomAlert`. Use it instead of `Alert.alert`.
 - **ToastContext:** `useToast()` for transient success/error/warning messages.
 - **ThemeContext:** `useTheme()` for `Colors`/`Shadows`/`mode`/`setMode`. Outermost provider (inside `SafeAreaProvider`) so `CustomAlert` and `Toast` are themed. See Dark mode below.
@@ -367,6 +523,104 @@ Shared components in `src/components/ui/`:
 - `HERO_HEADER_CONTENT_HEIGHT` is the height below the status bar; `ProfileMenu` anchors its pop-out on it.
 
 Outside `ui/` are `src/components/UpdateRequiredModal.tsx` and `src/components/SplashScreen.tsx` (an animated JS splash).
+
+### Offline status strip
+
+`OfflineBanner` is a full-width line that grows the header rather than covering anything. It is mounted in exactly two places: inside `ScreenHeader`, below the hero's rounded corner (which covers every headered screen from one mount), and in `(auth)/_layout.tsx` with `insetTop`, since those screens have no header and genuinely can't work without a connection. No screen knows about it.
+
+- **It is a status line, not an error.** The app works offline, so the strip says what state things are in, never that something failed, and it is not dismissible — it leaves when the state it describes does.
+- **Three phases, not two** (`src/lib/connectionBanner.ts`, unit-tested): offline → "Back online · Syncing 3 changes" → "All changes saved", which holds `SYNCED_HOLD_MS` and goes. That confirmation is the only moment a doctor learns the work they did offline survived, so don't drop it to "just show offline".
+- **`OFFLINE_DEBOUNCE_MS` exists because NetInfo reports a disconnect during an ordinary Wi-Fi → mobile handoff.** Nothing is shown until the connection has been gone that long, or the strip flashes on every street corner. A blip that never surfaced also resolves in silence — the reducer only confirms a reconnection the doctor was told about.
+- `NetworkProvider` publishes the queue length *before* the replay starts (`processQueue()` empties the queue as it goes) and clears the count before the in-flight flag, so the strip keeps the number it was given. The reducer ignores the count dropping to zero mid-report for the same reason.
+- Height is animated, so `useNativeDriver: false` is required and `BANNER_HEIGHT` is fixed rather than measured. On the auth stack the status-bar inset is part of the animated value, because RN's `height` is the border box.
+
+### Large screens (tablets, foldables, split-screen)
+
+The UI was drawn for a 360–430 dp phone. Two opposite mistakes show up on a
+600 dp+ window, and only the second one looks like a broken app:
+
+- **Stretching.** A text input or a reading column spanning 1000 dp, and a tab
+  dock so wide its five icons are marooned across it.
+- **Letterboxing.** Pinning everything to a phone-width column, which leaves
+  the content stranded in the middle of a large empty screen. This is what
+  reads to a user as "it doesn't support tablets", and it is the more tempting
+  mistake, because it is what a single `maxWidth` gets you.
+
+The rules live in `src/lib/responsive.ts` (unit-tested) and
+`src/hooks/useLayout.ts`. **Nothing there changes a phone** — every cap is set
+above any phone width — so a tablet regression is a missing call, never a
+changed number.
+
+- **Three column caps, by purpose, not by screen:** `contentColumn` (900, for
+  lists, the dashboard and detail screens), `formColumn` (640, forms and
+  prose) and `authColumn` (480, the sign-in card). Spread one into the scroll
+  `contentContainerStyle` *and* into any chrome beside the scroll view (search
+  bars, filter rows, count strips, sticky footers) so the screen lines up on
+  one column. Keep them **off** the screen's root `container`, which stays full
+  width to paint the background — centring that instead letterboxes the screen
+  against the navigator's own background, which is not `Colors.background` in
+  dark.
+- **`CONTENT_MAX_WIDTH` is 900 on purpose: a portrait tablet (~768 dp) is
+  *under* it.** Those screens therefore fill the window edge to edge exactly as
+  they do on a phone, and the cap only bites in landscape, where a centred
+  column beats a 1280 dp line. Lowering it to a "safe" phone-ish width is the
+  letterboxing mistake above.
+- **Filling the width is not the same as designing for the width.** What makes
+  a tablet look deliberate is a different *arrangement*: `useLayout()` gives
+  `isTablet` / `isWide`, and the dashboard uses it to put Patients Overview and
+  Payment Summary side by side in one row, each holding a stacked pair of
+  cards, and to step those cards up a size. Four cards in two columns come out
+  level on their own — the first attempt stretched the single money card with
+  `flex: 1` to match the stat column beside it, which just produced a tall card
+  with two rows floating in the middle of it. **Fill the extra room with
+  content or leave it; never stretch a card past what it holds.**
+  Those live as `*Tablet` / `*Large` style keys applied **on top of** the phone
+  style (`[styles.statCard, large ? styles.statCardLarge : null]`), never as a
+  parallel stylesheet — the phone layout stays the single source of truth and a
+  variant only states what the extra room changes. `makeStyles` caches per
+  colour scheme, not per width, so a width-dependent *value* can't live in it;
+  a width-dependent *choice between keys* can.
+- **The floating tab dock is sized in JS, not in its stylesheet, and from its
+  contents rather than from the window.** React Navigation pins the bar with
+  `start: 0, end: 0` and gives `start`/`end` precedence over
+  `left`/`right`/`width`, so a `maxWidth` on `styles.bar` does nothing — the
+  insets are the only handle. It also lays every tab item out with `flex: 1`,
+  which is why a wider bar does not produce roomier items: the same five icons
+  simply drift further apart, which is what the original `start: '8%'` did on a
+  tablet and what a fixed 420 dp cap still did. `tabBarSideInset(width,
+  tabCount)` takes the *narrower* of the 8% inset and
+  `tabDockContentWidth(tabCount)` (`TAB_DOCK_ITEM_WIDTH` × tabs + padding), so
+  each item is 64 dp on every device and only a phone too narrow for the full
+  dock falls back to the ratio. The count is the tabs that have a bar item —
+  `profile` is `href: null` and doesn't.
+- **The dock kills the library's own vertical padding.** `BottomTabBar` sets
+  `paddingBottom: insets.bottom` on itself *before* `tabBarStyle` is merged in,
+  and `BottomTabItem` top-aligns its content (`justifyContent: 'flex-start'` —
+  it expects a label under the icon, and labels are hidden here). Inside a
+  fixed-height pill that inset doesn't move the dock, it squeezes the icons
+  into the top of it and leaves a dead band underneath on any device with a
+  gesture bar or home indicator. `tabBarStyle` therefore zeroes
+  `paddingBottom`/`paddingTop` and `tabBarItemStyle` centres the item — the
+  same double count `TAB_BAR_BOTTOM_GAP` exists to avoid, since the root
+  SafeAreaView already insets the whole app.
+- `TAB_DOCK_ITEM_WIDTH` is the active pill plus the gap around it, so it moves
+  with `PILL_WIDTH` in `(tabs)/_layout.tsx`. Keep `tabBarIconStyle`'s width at
+  least the pill's, too: the pill *is* the icon, and a pill wider than its slot
+  overflows into the neighbouring item, or into the bar's `overflow: 'hidden'`
+  rim on the first and last tab.
+- **Anything absolutely positioned against the window edge** — the FABs — adds
+  `useLayout().gutter` to its `right`, or it floats out in the margin beside
+  the content column. The gutter is 0 until the content cap bites, so the FAB
+  only moves on a landscape tablet.
+- Decorative geometry reads the window through `useWindowDimensions()`, never
+  `Dimensions.get('window')` at module scope: a tablet can resize the app
+  (split-screen, foldable) and a module-level read is frozen at launch. The
+  login screen's blobs and cross marks were the last of those.
+- The app is locked to `portrait` in `app.json`, so none of this has to hold in
+  landscape on the device; `isWide` is still reachable through split-screen and
+  foldables. Drop the lock and every screen needs looking at again.
+- iOS stays `supportsTablet: false` on purpose (see **iOS** above), but Expo Go
+  ignores that, which is how this was first seen on an iPad.
 
 ### Dark mode
 
@@ -424,7 +678,7 @@ Schema changes:
 - Prod has no recorded migration history, so apply SQL there through Studio, not `db push`.
 
 Known schema issues (don't copy these patterns):
-- `016_*` and `017_*` each have two files sharing a version number. The next unused number is `021`.
+- `016_*` and `017_*` each have two files sharing a version number. The next unused number is `024`.
 - `delete_user()` from 009 is a `SECURITY DEFINER` RPC without `REVOKE`. The app doesn't use it.
 - No migration defines storage policies for `medical_documents`.
 - The DB allows gender values 'other' and 'prefer_not_to_say', but the TS `Gender` type is only 'male' | 'female'.
