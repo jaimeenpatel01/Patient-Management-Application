@@ -70,22 +70,34 @@ BEGIN
   JOIN pats ON pats.rn = g % 1200;
 
   -- ── 25,000 payments ─────────────────────────────────────────────────────
-  INSERT INTO public.payments (doctor_id, patient_id, amount, payment_type,
+  --  amount is the bill, amount_paid what was collected (migration 020). A
+  --  'paid' row must pay in full and a 'pending' one nothing, or the doctor
+  --  sees earnings of zero against the whole book as outstanding.
+  INSERT INTO public.payments (doctor_id, patient_id, amount, amount_paid, payment_type,
                                payment_method, status, payment_date, notes, created_at)
   WITH pats AS (
     SELECT id, (row_number() OVER (ORDER BY id)) - 1 AS rn
     FROM public.patients WHERE doctor_id = d AND notes = 'LOADTEST'
+  ), rows AS (
+    SELECT pats.id AS patient_id,
+           (300 + (g % 30) * 50)::numeric AS amount,
+           (ARRAY['consultation','physiotherapy_session','package','other'])[1 + (g % 4)] AS payment_type,
+           (ARRAY['cash','upi','card','bank_transfer'])[1 + (g % 4)] AS payment_method,
+           (ARRAY['paid','paid','paid','paid','pending','partially_paid'])[1 + (g % 6)] AS status,
+           CURRENT_DATE - ((g * 3) % 1460) AS payment_date
+    FROM generate_series(1, 25000) g
+    JOIN pats ON pats.rn = g % 1200
   )
-  SELECT d, pats.id,
-         (300 + (g % 30) * 50)::numeric,
-         (ARRAY['consultation','physiotherapy_session','package','other'])[1 + (g % 4)],
-         (ARRAY['cash','upi','card','bank_transfer'])[1 + (g % 4)],
-         (ARRAY['paid','paid','paid','paid','pending','partially_paid'])[1 + (g % 6)],
-         CURRENT_DATE - ((g * 3) % 1460),
+  SELECT d, patient_id, amount,
+         CASE status
+           WHEN 'paid'           THEN amount
+           WHEN 'partially_paid' THEN round(amount * 0.5, 2)
+           ELSE 0
+         END,
+         payment_type, payment_method, status, payment_date,
          'LOADTEST',
-         (CURRENT_DATE - ((g * 3) % 1460))::timestamptz
-  FROM generate_series(1, 25000) g
-  JOIN pats ON pats.rn = g % 1200;
+         payment_date::timestamptz
+  FROM rows;
 
   RAISE NOTICE 'Seeded in %', clock_timestamp() - started;
 END $$;
