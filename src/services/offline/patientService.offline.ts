@@ -180,6 +180,12 @@ export async function updatePatient(
 
 // ─── deletePatient ────────────────────────────────────────────────────────────
 
+/**
+ * Deletes a patient and everything attached to it. Online the server cascades;
+ * here the cached copies of those children have to be dropped by hand, or the
+ * next offline read would still show the visits, payments and appointments of
+ * a patient that no longer exists.
+ */
 export async function deletePatient(
   id: string,
 ): Promise<{ error: string | null }> {
@@ -187,11 +193,8 @@ export async function deletePatient(
     try {
       const result = await patientService.deletePatient(id);
       if (!result.error) {
-        // Reflect soft-delete in cache
-        const cached = await offlineCache.getRecord<Patient>(ENTITY, id);
-        if (cached) {
-          await offlineCache.setRecord<Patient>(ENTITY, { ...cached, is_active: false });
-        }
+        await offlineCache.removePatientData(id);
+        await syncQueue.removeForPatient(id);
       }
       return result;
     } catch {
@@ -199,17 +202,21 @@ export async function deletePatient(
     }
   }
 
-  // Offline: soft-delete in cache
-  const existing = await offlineCache.getRecord<Patient>(ENTITY, id);
-  if (existing) {
-    await offlineCache.setRecord<Patient>(ENTITY, { ...existing, is_active: false });
+  // Offline: wipe the cached record and its children, and drop any queued
+  // write for this patient so the replay can't resurrect it.
+  await offlineCache.removePatientData(id);
+  const hadPendingCreate = await syncQueue.removeForPatient(id);
+
+  // A patient created offline and deleted before it ever synced has no server
+  // row to delete, and its temp ID would never resolve.
+  if (!hadPendingCreate) {
+    await syncQueue.enqueue({
+      entity: ENTITY,
+      operation: 'delete',
+      recordId: id,
+      payload: {},
+    });
   }
-  await syncQueue.enqueue({
-    entity: ENTITY,
-    operation: 'delete',
-    recordId: id,
-    payload: {},
-  });
 
   return { error: null };
 }

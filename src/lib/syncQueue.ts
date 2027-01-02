@@ -110,6 +110,34 @@ export async function replaceTempId(tempId: string, realId: string): Promise<voi
   await writeQueue(updated);
 }
 
+/**
+ * Drops every queued mutation belonging to one patient — the patient's own
+ * create/update plus any child write (attendance, payment, appointment,
+ * consultation…) that carries its `patient_id`.
+ *
+ * Without this, replaying the queue after a delete would either recreate the
+ * patient or fail a foreign key on every child write it still held.
+ *
+ * Returns true when a pending `create` for the patient was dropped: that
+ * patient never reached the server, so the caller must not enqueue a delete
+ * for an ID the server has never seen.
+ */
+export async function removeForPatient(patientId: string): Promise<boolean> {
+  const queue = await readQueue();
+
+  const isPatientsCreate = (e: QueueEntry) =>
+    e.entity === 'patients' && e.operation === 'create' && e.recordId === patientId;
+
+  const belongs = (e: QueueEntry) =>
+    (e.entity === 'patients' && e.recordId === patientId) ||
+    e.payload.patient_id === patientId ||
+    (e.dependencies?.includes(patientId) ?? false);
+
+  const hadPendingCreate = queue.some(isPatientsCreate);
+  await writeQueue(queue.filter((e) => !belongs(e)));
+  return hadPendingCreate;
+}
+
 export async function clear(): Promise<void> {
   try {
     await AsyncStorage.removeItem(QUEUE_KEY);
