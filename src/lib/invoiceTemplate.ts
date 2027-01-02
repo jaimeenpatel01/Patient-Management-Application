@@ -31,9 +31,6 @@ function statusColor(status: Payment['status']): string {
     case 'pending':
     case 'partially_paid':
       return '#F59E0B';
-    case 'cancelled':
-    case 'refunded':
-      return '#DC2626';
     default:
       return '#475569';
   }

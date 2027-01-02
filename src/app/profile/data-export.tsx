@@ -11,6 +11,7 @@ import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme
 import { useAlert } from '@/contexts/AlertContext';
 import { dataExportFileName, type ExportDataset } from '@/lib/exportFileName';
 import { sharePdf } from '@/lib/pdfExport';
+import { formColumn } from '@/lib/responsive';
 
 // PostgREST caps any single response at `db-max-rows` (1000 by default) and
 // says nothing about it, so the old 5000 page size simply returned 1000 rows
@@ -185,10 +186,11 @@ export default function DataExportScreen() {
       );
       if (error) throw new Error(error);
 
-      const headers = ['Patient', 'Amount', 'Type', 'Method', 'Status', 'Payment Date', 'Notes'];
+      const headers = ['Patient', 'Amount', 'Amount Received', 'Type', 'Method', 'Status', 'Payment Date', 'Notes'];
       const rows = data.map((p) => [
         p.patient?.full_name ?? '',
         p.amount,
+        p.amount_paid,
         p.payment_type,
         p.payment_method,
         p.status,
@@ -329,12 +331,13 @@ export default function DataExportScreen() {
   );
 }
 
-const useStyles = makeStyles(({ Colors, Shadows }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
   },
   content: {
+    ...formColumn,
     padding: Spacing.base,
     paddingBottom: Spacing['3xl'],
   },

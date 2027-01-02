@@ -27,6 +27,7 @@ import {
 } from '@/services/offline/appointmentService.offline';
 import { getPatients } from '@/services/offline/patientService.offline';
 import type { Patient, RecurrenceEndType, RecurrenceFrequency } from '@/types';
+import { formColumn } from '@/lib/responsive';
 
 const FREQUENCY_OPTIONS: { label: string; value: RecurrenceFrequency }[] = [
   { label: 'One-time', value: 'one_off' },
@@ -479,6 +480,7 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
   centered: { justifyContent: 'center', alignItems: 'center' },
 
   planWrap: {
+    ...formColumn,
     paddingHorizontal: Spacing.base,
     paddingTop: Spacing.base,
     paddingBottom: Spacing.sm,
@@ -548,6 +550,8 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
   },
 
   content: {
+
+    ...formColumn,
     paddingHorizontal: Spacing.base,
     paddingTop: Spacing.sm,
     paddingBottom: Spacing.xl,
@@ -618,6 +622,8 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
   },
 
   footer: {
+
+    ...formColumn,
     paddingHorizontal: Spacing.base,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.base,

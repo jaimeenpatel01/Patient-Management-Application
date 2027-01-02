@@ -175,6 +175,65 @@ export async function removeFromRelation<T extends { id: string }>(
   }
 }
 
+// ─── Remove a patient and every cached row belonging to it ────────────────────
+
+/**
+ * Wipes every trace of one patient from the cache: its own record, its entry
+ * in every collection, each `by:patient_id:<id>` relation list, and any record
+ * or collection row carrying that `patient_id` (attendances, payments,
+ * appointments and series, consultations, diagnoses, treatments, documents).
+ *
+ * It scans the keys rather than taking a list of entities so a new offline
+ * entity is covered the day it is added — a patient delete that left rows
+ * behind would show them again on the next offline read.
+ */
+export async function removePatientData(patientId: string): Promise<void> {
+  try {
+    const keys = await AsyncStorage.getAllKeys();
+    const cacheKeys = keys.filter((k) => k.startsWith('@cache:'));
+    if (cacheKeys.length === 0) return;
+
+    const belongsToPatient = (row: unknown): boolean => {
+      if (!row || typeof row !== 'object') return false;
+      const r = row as Record<string, unknown>;
+      return r.patient_id === patientId || r.id === patientId;
+    };
+
+    const toRemove: string[] = [];
+    const toRewrite: [string, string][] = [];
+
+    const entries = await AsyncStorage.multiGet(cacheKeys);
+    for (const [key, raw] of entries) {
+      // Relation lists are keyed by the foreign key value, so the patient's
+      // own lists go whole.
+      if (key.endsWith(`:by:patient_id:${patientId}`)) {
+        toRemove.push(key);
+        continue;
+      }
+      if (!raw) continue;
+
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        continue;
+      }
+
+      if (Array.isArray(parsed)) {
+        const kept = parsed.filter((row) => !belongsToPatient(row));
+        if (kept.length !== parsed.length) toRewrite.push([key, JSON.stringify(kept)]);
+      } else if (belongsToPatient(parsed)) {
+        toRemove.push(key);
+      }
+    }
+
+    if (toRemove.length > 0) await AsyncStorage.multiRemove(toRemove);
+    if (toRewrite.length > 0) await AsyncStorage.multiSet(toRewrite);
+  } catch {
+    // Silently fail — cache writes are best-effort
+  }
+}
+
 // ─── Clear everything on logout ────────────────────────────────────────────────
 
 export async function clearAll(): Promise<void> {

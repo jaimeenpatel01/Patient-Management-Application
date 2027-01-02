@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { getCurrentUser, supabase } from '@/lib/supabase';
 import { computeOccurrenceDates, needsTopUp } from '@/lib/recurrence';
 import type {
   Appointment,
@@ -45,7 +45,7 @@ export async function getAppointments(
   page = 0,
   pageSize = 20
 ): Promise<{ data: Appointment[]; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: [], error: 'Not authenticated' };
 
   let query = supabase
@@ -71,7 +71,7 @@ export async function getAppointments(
 }
 
 export async function getAppointmentById(id: string): Promise<{ data: Appointment | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -89,7 +89,7 @@ export async function getAppointmentById(id: string): Promise<{ data: Appointmen
 export async function createAppointmentSeriesRecord(
   input: CreateAppointmentSeriesInput
 ): Promise<{ data: AppointmentSeries | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -106,7 +106,7 @@ export async function updateAppointmentSeries(
   id: string,
   input: Partial<Omit<AppointmentSeries, 'id' | 'created_at' | 'updated_at' | 'doctor_id'>>
 ): Promise<{ data: AppointmentSeries | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -125,7 +125,7 @@ export async function updateAppointmentSeries(
 export async function createAppointment(
   input: Omit<Appointment, 'id' | 'created_at' | 'updated_at' | 'doctor_id' | 'status' | 'patient' | 'series'>
 ): Promise<{ data: Appointment | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -144,7 +144,7 @@ export async function createAppointmentSeries(
   const { data: series, error: seriesError } = await createAppointmentSeriesRecord(input);
   if (seriesError || !series) return { data: null, error: seriesError };
 
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const dates = computeOccurrenceDates({
@@ -187,7 +187,7 @@ export async function updateAppointment(
   id: string,
   input: Partial<Omit<Appointment, 'id' | 'created_at' | 'updated_at' | 'doctor_id' | 'series_id'>>
 ): Promise<{ data: Appointment | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -203,7 +203,7 @@ export async function updateAppointment(
 }
 
 export async function deleteAppointment(id: string): Promise<{ error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { error: 'Not authenticated' };
 
   const { error } = await supabase
@@ -227,7 +227,7 @@ export const SERIES_CANCEL_DELETABLE_STATUSES: AppointmentStatus[] = ['scheduled
  * completed history with it.
  */
 export async function cancelAppointmentSeries(seriesId: string): Promise<{ error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { error: 'Not authenticated' };
 
   const { error: deleteError } = await supabase
@@ -255,13 +255,72 @@ export async function cancelAppointmentSeries(seriesId: string): Promise<{ error
 }
 
 /**
+ * The newest generated occurrence of each of the given series, as a
+ * series_id → 'YYYY-MM-DD' map.
+ *
+ * Prefers the `series_last_occurrence` RPC (migration 021), which answers for
+ * every series in one request. Before that migration this was a query per
+ * series, awaited in sequence, so a doctor with fifteen ongoing series paid
+ * sixteen serial round trips every time the Appointments tab was focused.
+ *
+ * The fallback exists so a build can ship ahead of the migration: prod has no
+ * recorded migration history and its SQL is applied by hand, and a missing
+ * function must not silently stop ongoing series from generating occurrences.
+ * It issues the same per-series queries as before but runs them concurrently,
+ * so even the degraded path costs one round trip of latency rather than N.
+ */
+async function fetchLastOccurrenceDates(
+  seriesIds: string[],
+): Promise<Record<string, string>> {
+  const { data, error } = await supabase.rpc('series_last_occurrence', {
+    p_series_ids: seriesIds,
+  });
+
+  if (!error && data) {
+    const rows = data as { series_id: string; last_date: string | null }[];
+    const map: Record<string, string> = {};
+    for (const row of rows) {
+      if (row.last_date) map[row.series_id] = row.last_date;
+    }
+    return map;
+  }
+
+  const results = await Promise.all(
+    seriesIds.map((id) =>
+      supabase
+        .from('appointments')
+        .select('appointment_date')
+        .eq('series_id', id)
+        .order('appointment_date', { ascending: false })
+        .limit(1)
+        .then(({ data: rows }) => ({
+          id,
+          last: rows && rows.length > 0 ? (rows[0].appointment_date as string) : null,
+        })),
+    ),
+  );
+
+  const map: Record<string, string> = {};
+  for (const { id, last } of results) {
+    if (last) map[id] = last;
+  }
+  return map;
+}
+
+/**
  * Generates the next batch of occurrences for any 'ongoing' series running low
  * on future appointments. There's no backend cron in this project, so this is
  * called opportunistically (e.g. when the appointments list screen loads).
+ *
+ * Returns how many occurrences it actually created. Almost every call creates
+ * none — a series is only topped up once its last occurrence comes within two
+ * weeks — which is what lets the Appointments tab load its list in parallel
+ * with this rather than behind it, and re-read only on the rare call that
+ * added something.
  */
-export async function topUpSeriesIfNeeded(): Promise<{ error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: 'Not authenticated' };
+export async function topUpSeriesIfNeeded(): Promise<{ added: number; error: string | null }> {
+  const user = await getCurrentUser();
+  if (!user) return { added: 0, error: 'Not authenticated' };
 
   const { data: ongoingSeries, error: seriesError } = await supabase
     .from('appointment_series')
@@ -269,50 +328,54 @@ export async function topUpSeriesIfNeeded(): Promise<{ error: string | null }> {
     .eq('doctor_id', user.id)
     .eq('status', 'active')
     .eq('end_type', 'ongoing');
-  if (seriesError) return { error: seriesError.message };
-  if (!ongoingSeries || ongoingSeries.length === 0) return { error: null };
+  if (seriesError) return { added: 0, error: seriesError.message };
+  if (!ongoingSeries || ongoingSeries.length === 0) return { added: 0, error: null };
 
-  for (const series of ongoingSeries as AppointmentSeries[]) {
-    const { data: latest } = await supabase
-      .from('appointments')
-      .select('appointment_date')
-      .eq('series_id', series.id)
-      .order('appointment_date', { ascending: false })
-      .limit(1);
+  const series = ongoingSeries as AppointmentSeries[];
+  const lastDates = await fetchLastOccurrenceDates(series.map((s) => s.id));
 
-    const lastDate: string | null = latest && latest.length > 0 ? latest[0].appointment_date : null;
-    if (!needsTopUp(series, lastDate ? [lastDate] : [])) continue;
+  // Collected across every series and inserted once, rather than an insert per
+  // series. Nothing here depends on another series' rows, so there is no
+  // ordering to preserve.
+  const rows: Record<string, unknown>[] = [];
+
+  for (const s of series) {
+    const lastDate: string | null = lastDates[s.id] ?? null;
+    if (!needsTopUp(s, lastDate ? [lastDate] : [])) continue;
 
     const fromDate = lastDate
       ? new Date(new Date(lastDate).getTime() + 24 * 60 * 60 * 1000).toISOString().split('T')[0]
-      : series.start_date;
+      : s.start_date;
 
     const newDates = computeOccurrenceDates(
       {
-        start_date: series.start_date,
-        frequency: series.frequency,
-        days_of_week: series.days_of_week,
-        end_type: series.end_type,
-        end_date: series.end_date,
-        occurrences_count: series.occurrences_count,
+        start_date: s.start_date,
+        frequency: s.frequency,
+        days_of_week: s.days_of_week,
+        end_type: s.end_type,
+        end_date: s.end_date,
+        occurrences_count: s.occurrences_count,
       },
       { from: fromDate }
     );
 
-    if (newDates.length === 0) continue;
-
-    const rows = newDates.map((date) => ({
-      doctor_id: user.id,
-      patient_id: series.patient_id,
-      series_id: series.id,
-      appointment_date: date,
-      appointment_time: series.start_time,
-      duration_minutes: series.duration_minutes,
-      notes: series.notes,
-    }));
-
-    await supabase.from('appointments').insert(rows);
+    for (const date of newDates) {
+      rows.push({
+        doctor_id: user.id,
+        patient_id: s.patient_id,
+        series_id: s.id,
+        appointment_date: date,
+        appointment_time: s.start_time,
+        duration_minutes: s.duration_minutes,
+        notes: s.notes,
+      });
+    }
   }
 
-  return { error: null };
+  if (rows.length === 0) return { added: 0, error: null };
+
+  const { error: insertError } = await supabase.from('appointments').insert(rows);
+  if (insertError) return { added: 0, error: insertError.message };
+
+  return { added: rows.length, error: null };
 }

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Animated, Keyboard, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
 import { ActionMenu } from '@/components/ui/ActionMenu';
@@ -22,6 +22,7 @@ import { supabase } from '@/lib/supabase';
 import { getPatients } from '@/services/offline/patientService.offline';
 import { createPayment, getPayments, updatePayment } from '@/services/offline/paymentService.offline';
 import type { Patient, PaymentMethod, PaymentStatus, PaymentType } from '@/types';
+import { formColumn } from '@/lib/responsive';
 
 /** How far back to look for the fees this doctor actually charges. */
 const HISTORY_SAMPLE = 50;
@@ -69,6 +70,12 @@ export default function AddPaymentScreen() {
   const [quickAmounts, setQuickAmounts] = useState<number[]>(FALLBACK_QUICK_AMOUNTS);
   const [showMore, setShowMore] = useState(false);
   const [statusMenuVisible, setStatusMenuVisible] = useState(false);
+  /**
+   * How much of `amount` was actually collected. Only ever typed for a
+   * partially-paid record; 'paid' and 'pending' derive it from the amount, so
+   * the field stays out of the way in the two common cases.
+   */
+  const [amountPaid, setAmountPaid] = useState('');
   // The notes field needs the real keyboard; the keypad steps aside for it.
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
 
@@ -81,7 +88,10 @@ export default function AddPaymentScreen() {
   const [paymentDate, setPaymentDate] = useState<string>(toLocalDateString(new Date()));
   const [notes, setNotes] = useState<string>('');
 
-  const caretOpacity = useRef(new Animated.Value(1)).current;
+  // useState's lazy initialiser rather than `useRef(...).current`: reading a
+  // ref during render makes the React Compiler skip optimising this component,
+  // and the useRef form also built a throwaway Animated.Value on every render.
+  const [caretOpacity] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     const blink = Animated.loop(
@@ -138,6 +148,7 @@ export default function AddPaymentScreen() {
           setPaymentType(data.payment_type as PaymentType);
           setPaymentMethod((data.payment_method || 'upi') as PaymentMethod);
           setStatus(data.status as PaymentStatus);
+          setAmountPaid(data.amount_paid != null ? data.amount_paid.toString() : '');
           setPaymentDate(data.payment_date || toLocalDateString(new Date()));
           setNotes(data.notes || '');
         }
@@ -146,6 +157,19 @@ export default function AddPaymentScreen() {
       fetchRecord();
     }
   }, [id]);
+
+  const handleStatusChange = (next: PaymentStatus) => {
+    setStatus(next);
+    if (next !== 'partially_paid') setAmountPaid('');
+    if (errors.amountPaid) setErrors((prev) => ({ ...prev, amountPaid: '' }));
+  };
+
+  /** What reaches `payments.amount_paid`. See migration 020. */
+  const collectedAmount = (): number => {
+    if (status === 'paid') return Number(amount);
+    if (status === 'partially_paid') return Number(amountPaid);
+    return 0;
+  };
 
   const handleAmountChange = (next: string) => {
     setAmount(next);
@@ -157,6 +181,14 @@ export default function AddPaymentScreen() {
     if (!patientId) newErrors.patientId = 'Please select a patient';
     if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
       newErrors.amount = 'Enter an amount';
+    }
+    if (status === 'partially_paid') {
+      const paid = Number(amountPaid);
+      if (!amountPaid || isNaN(paid) || paid <= 0) {
+        newErrors.amountPaid = 'Enter how much was received';
+      } else if (paid >= Number(amount)) {
+        newErrors.amountPaid = 'Must be less than the total — mark it Paid instead';
+      }
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -171,6 +203,7 @@ export default function AddPaymentScreen() {
       const res = await updatePayment(id, {
         patient_id: patientId,
         amount: Number(amount),
+        amount_paid: collectedAmount(),
         payment_type: paymentType,
         payment_method: paymentMethod,
         status: status,
@@ -183,6 +216,7 @@ export default function AddPaymentScreen() {
         patient_id: patientId,
         attendance_id: null,
         amount: Number(amount),
+        amount_paid: collectedAmount(),
         payment_type: paymentType,
         payment_method: paymentMethod,
         status: status,
@@ -228,7 +262,9 @@ export default function AddPaymentScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.amountBlock}>
-            <Text style={styles.amountLabel}>AMOUNT RECEIVED</Text>
+            <Text style={styles.amountLabel}>
+              {status === 'paid' ? 'AMOUNT RECEIVED' : 'TOTAL AMOUNT'}
+            </Text>
             <View style={styles.amountRow}>
               <Text style={styles.rupee}>₹</Text>
               <Text style={[styles.amount, !typedAmount && styles.amountEmpty]} numberOfLines={1}>
@@ -293,6 +329,26 @@ export default function AddPaymentScreen() {
             </TouchableOpacity>
           </View>
 
+          {status === 'partially_paid' && (
+            <Input
+              label="Amount received"
+              value={amountPaid}
+              onChangeText={(next) => {
+                setAmountPaid(next);
+                if (errors.amountPaid) setErrors((prev) => ({ ...prev, amountPaid: '' }));
+              }}
+              keyboardType="numeric"
+              placeholder="0"
+              leftIcon="cash-outline"
+              error={errors.amountPaid}
+              hint={
+                amountPaid && Number(amountPaid) > 0 && Number(amountPaid) < Number(amount)
+                  ? `₹${(Number(amount) - Number(amountPaid)).toLocaleString()} still due`
+                  : 'How much the patient has paid so far'
+              }
+            />
+          )}
+
           <TouchableOpacity
             style={styles.moreToggle}
             onPress={() => setShowMore((open) => !open)}
@@ -342,7 +398,7 @@ export default function AddPaymentScreen() {
           icon: STATUS_ICONS[option.value] ?? 'ellipse',
           color: STATUS_TINTS[option.value],
           onPress: () => {
-            setStatus(option.value);
+            handleStatusChange(option.value);
             setStatusMenuVisible(false);
           },
         }))}
@@ -361,6 +417,7 @@ const useStyles = makeStyles(({ Colors }) => ({
   centered: { justifyContent: 'center', alignItems: 'center' },
   scroll: { flex: 1 },
   content: {
+    ...formColumn,
     paddingHorizontal: Spacing.base,
     paddingTop: Spacing.lg,
     paddingBottom: Spacing.base,
@@ -475,6 +532,8 @@ const useStyles = makeStyles(({ Colors }) => ({
   notes: { marginBottom: 0 },
 
   footer: {
+
+    ...formColumn,
     gap: Spacing.md,
     paddingHorizontal: Spacing.base,
     paddingTop: Spacing.md,

@@ -70,33 +70,6 @@ function mergeInto(existing: Patient[], incoming: Patient[]): Patient[] {
   return [...map.values()].sort((a, b) => a.full_name.localeCompare(b.full_name));
 }
 
-// ─── searchPatients ───────────────────────────────────────────────────────────
-
-export async function searchPatients(
-  query: string,
-): Promise<{ data: Patient[]; error: string | null }> {
-  if (getIsOnline()) {
-    try {
-      return await patientService.searchPatients(query);
-    } catch {
-      // Fall through
-    }
-  }
-
-  const cached = await offlineCache.getCollection<Patient>(ENTITY);
-  if (cached === null) return { data: [], error: null };
-
-  const q = query.toLowerCase();
-  const results = cached
-    .filter((p) => p.is_active)
-    .filter(
-      (p) =>
-        p.full_name.toLowerCase().includes(q) ||
-        (p.phone?.toLowerCase().includes(q) ?? false),
-    );
-
-  return { data: stripAll(results), error: null };
-}
 
 // ─── getPatientById ───────────────────────────────────────────────────────────
 
@@ -207,6 +180,12 @@ export async function updatePatient(
 
 // ─── deletePatient ────────────────────────────────────────────────────────────
 
+/**
+ * Deletes a patient and everything attached to it. Online the server cascades;
+ * here the cached copies of those children have to be dropped by hand, or the
+ * next offline read would still show the visits, payments and appointments of
+ * a patient that no longer exists.
+ */
 export async function deletePatient(
   id: string,
 ): Promise<{ error: string | null }> {
@@ -214,11 +193,8 @@ export async function deletePatient(
     try {
       const result = await patientService.deletePatient(id);
       if (!result.error) {
-        // Reflect soft-delete in cache
-        const cached = await offlineCache.getRecord<Patient>(ENTITY, id);
-        if (cached) {
-          await offlineCache.setRecord<Patient>(ENTITY, { ...cached, is_active: false });
-        }
+        await offlineCache.removePatientData(id);
+        await syncQueue.removeForPatient(id);
       }
       return result;
     } catch {
@@ -226,17 +202,21 @@ export async function deletePatient(
     }
   }
 
-  // Offline: soft-delete in cache
-  const existing = await offlineCache.getRecord<Patient>(ENTITY, id);
-  if (existing) {
-    await offlineCache.setRecord<Patient>(ENTITY, { ...existing, is_active: false });
+  // Offline: wipe the cached record and its children, and drop any queued
+  // write for this patient so the replay can't resurrect it.
+  await offlineCache.removePatientData(id);
+  const hadPendingCreate = await syncQueue.removeForPatient(id);
+
+  // A patient created offline and deleted before it ever synced has no server
+  // row to delete, and its temp ID would never resolve.
+  if (!hadPendingCreate) {
+    await syncQueue.enqueue({
+      entity: ENTITY,
+      operation: 'delete',
+      recordId: id,
+      payload: {},
+    });
   }
-  await syncQueue.enqueue({
-    entity: ENTITY,
-    operation: 'delete',
-    recordId: id,
-    payload: {},
-  });
 
   return { error: null };
 }

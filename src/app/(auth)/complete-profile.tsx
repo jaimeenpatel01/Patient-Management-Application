@@ -9,7 +9,6 @@ import {
   View
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import { useRouter } from 'expo-router';
 
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -18,10 +17,10 @@ import { useAlert } from '@/contexts/AlertContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useAuth } from '@/hooks/useAuth';
 import { updateProfile, uploadAvatar } from '@/services/profileService';
+import { authColumn } from '@/lib/responsive';
 
 export default function CompleteProfileScreen() {
   const { Colors, Shadows, styles } = useStyles();
-  const router = useRouter();
   const { user, profile, setIsFirstTimeGoogleSignIn, refreshProfile } = useAuth();
   const { showAlert } = useAlert();
   const { showToast } = useToast();
@@ -229,12 +228,13 @@ export default function CompleteProfileScreen() {
   );
 }
 
-const useStyles = makeStyles(({ Colors, Shadows }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
   },
   scrollContent: {
+    ...authColumn,
     flexGrow: 1,
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing['3xl'],

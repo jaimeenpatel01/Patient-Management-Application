@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, Alert, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams, Stack , useFocusEffect } from 'expo-router';
 import { getPatientById } from '@/services/offline/patientService.offline';
 import { getAttendancesByPatientId } from '@/services/offline/attendanceService.offline';
@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAlert } from '@/contexts/AlertContext';
 import { patientSummaryFileName } from '@/lib/exportFileName';
 import { sharePdf } from '@/lib/pdfExport';
+import { contentColumn } from '@/lib/responsive';
 
 export default function PatientSummaryScreen() {
   const { Colors, styles } = useStyles();
@@ -20,28 +21,41 @@ export default function PatientSummaryScreen() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const fetchSummary = async () => {
+  // The three reads are independent, so they go out together. Awaited one
+  // after another they cost three serial round trips before the screen could
+  // paint, which on mobile latency is most of a second for no reason.
+  //
+  // Defined inside the callback rather than beside it: as a sibling it was a
+  // new function every render and left out of the dependency array, which is
+  // what the React Compiler reports as "existing memoization could not be
+  // preserved" before it gives up on the whole component.
+  const fetchSummary = useCallback(async () => {
     if (!id) return;
-    const pResult = await getPatientById(id);
+
+    // Future expansion: fetch treatments, consultations here — add them to
+    // this array rather than awaiting them after it.
+    const [pResult, aResult, payResult] = await Promise.all([
+      getPatientById(id),
+      getAttendancesByPatientId(id),
+      getPaymentsByPatientId(id),
+    ]);
+
     if (pResult.data) {
       setPatient(pResult.data);
     }
-    const aResult = await getAttendancesByPatientId(id);
     if (aResult.data) {
       setAttendances(aResult.data);
     }
-    const payResult = await getPaymentsByPatientId(id);
     if (payResult.data) {
       setPayments(payResult.data);
     }
-    // Future expansion: fetch treatments, consultations here
     setIsLoading(false);
-  };
+  }, [id]);
 
   useFocusEffect(
     useCallback(() => {
       fetchSummary();
-    }, [id])
+    }, [fetchSummary])
   );
 
   if (isLoading) {
@@ -105,12 +119,13 @@ export default function PatientSummaryScreen() {
             <h2>Payment History (${payments.length})</h2>
             ${payments.length > 0 ? `
             <table>
-              <tr><th>Date</th><th>Type</th><th>Amount</th><th>Status</th></tr>
+              <tr><th>Date</th><th>Type</th><th>Amount</th><th>Received</th><th>Status</th></tr>
               ${payments.map(p => `
                 <tr>
                   <td>${p.payment_date ? new Date(p.payment_date).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) : 'N/A'}</td>
                   <td style="text-transform: capitalize;">${p.payment_type.replace('_', ' ')}</td>
                   <td>&#8377;${p.amount}</td>
+                  <td>&#8377;${p.amount_paid ?? 0}</td>
                   <td style="text-transform: uppercase; font-weight: bold; color: ${p.status === 'paid' ? '#27ae60' : '#f39c12'}">${p.status}</td>
                 </tr>
               `).join('')}
@@ -226,6 +241,7 @@ export default function PatientSummaryScreen() {
                   <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1.2 }]}>Date</Text>
                   <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1.5 }]}>Type</Text>
                   <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1 }]}>Amount</Text>
+                  <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1 }]}>Received</Text>
                   <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1 }]}>Status</Text>
                 </View>
                 {payments.map((p, i) => {
@@ -234,6 +250,7 @@ export default function PatientSummaryScreen() {
                       <Text style={[styles.tableCell, { flex: 1.2 }]}>{p.payment_date ? new Date(p.payment_date).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit' }) : 'N/A'}</Text>
                       <Text style={[styles.tableCell, { flex: 1.5, textTransform: 'capitalize' }]}>{p.payment_type.replace('_', ' ')}</Text>
                       <Text style={[styles.tableCell, { flex: 1 }]}>₹{p.amount}</Text>
+                      <Text style={[styles.tableCell, { flex: 1 }]}>₹{p.amount_paid ?? 0}</Text>
                       <Text style={[styles.tableCell, { flex: 1, textTransform: 'uppercase', fontWeight: 'bold', fontSize: 10 }, p.status === 'paid' ? { color: Colors.success } : { color: Colors.warning }]}>{p.status}</Text>
                     </View>
                   );
@@ -251,7 +268,7 @@ export default function PatientSummaryScreen() {
 const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
   centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.background },
-  content: { padding: Spacing.base, paddingBottom: Spacing['4xl'] },
+  content: { ...contentColumn, padding: Spacing.base, paddingBottom: Spacing['4xl'] },
   section: { marginBottom: Spacing.xl },
   sectionTitle: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.text, marginBottom: Spacing.sm },
   card: { backgroundColor: Colors.surface, padding: Spacing.base, borderRadius: BorderRadius.lg, ...Shadows.sm },

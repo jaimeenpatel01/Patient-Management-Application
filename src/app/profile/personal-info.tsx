@@ -8,7 +8,6 @@ import {
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import * as ImagePicker from 'expo-image-picker';
-import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/hooks/useAuth';
 import { useAlert } from '@/contexts/AlertContext';
@@ -16,12 +15,12 @@ import { uploadAvatar, updateProfile, removeAvatar } from '@/services/profileSer
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
+import { formColumn } from '@/lib/responsive';
 
 export default function PersonalInfoScreen() {
   const { Colors, Shadows, styles } = useStyles();
   const { user, profile, refreshProfile } = useAuth();
   const { showAlert } = useAlert();
-  const router = useRouter();
 
   const [fullName, setFullName] = useState(profile?.full_name ?? '');
   const [phone, setPhone] = useState(profile?.phone ?? '');
@@ -217,6 +216,7 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     backgroundColor: Colors.background,
   },
   content: {
+    ...formColumn,
     padding: Spacing.base,
     paddingBottom: Spacing['3xl'],
   },

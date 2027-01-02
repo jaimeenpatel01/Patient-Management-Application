@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
+import { Typography, Spacing, makeStyles } from '@/constants/theme';
 import { Button } from './Button';
 
 interface EmptyStateProps {
@@ -42,7 +42,7 @@ export const EmptyState = React.memo(function EmptyState({
   );
 });
 
-const useStyles = makeStyles(({ Colors, Shadows }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     flex: 1,
     justifyContent: 'center',

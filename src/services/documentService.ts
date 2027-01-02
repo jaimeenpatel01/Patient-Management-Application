@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { getCurrentUser, supabase } from '@/lib/supabase';
 import { decode } from 'base64-arraybuffer';
 import type { Document, DocumentCategory } from '@/types';
 
@@ -19,7 +19,7 @@ export async function uploadDocument(input: {
   notes?: string | null;
 }): Promise<{ data: Document | null; error: string | null }> {
   try {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
     if (!user) return { data: null, error: 'Not authenticated' };
 
     // 1. Generate a unique path for the file in the bucket
@@ -87,7 +87,7 @@ export async function getPatientDocuments(patientId: string): Promise<{ data: Do
  * Gets a temporary signed URL to view or download the file securely.
  */
 export async function getDocumentUrl(storagePath: string): Promise<{ url: string | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { url: null, error: 'Not authenticated' };
 
   // Generate a signed URL valid for 1 hour (3600 seconds)
@@ -103,7 +103,7 @@ export async function getDocumentUrl(storagePath: string): Promise<{ url: string
  * Deletes a document from both Storage and the database.
  */
 export async function deleteDocument(id: string, storagePath: string): Promise<{ error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { error: 'Not authenticated' };
 
   // 1. Delete from storage

@@ -2,7 +2,6 @@ import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
-  Alert,
   TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
@@ -18,6 +17,7 @@ import { ChipSelector } from '@/components/ui/ChipSelector';
 import { GENDER_OPTIONS, VISIT_TYPE_OPTIONS } from '@/constants/options';
 import { validatePatientForm } from '@/lib/validators';
 import type { Gender, VisitType } from '@/types';
+import { formColumn } from '@/lib/responsive';
 
 export default function EditPatientScreen() {
   const { Colors, Shadows, styles } = useStyles();
@@ -255,12 +255,13 @@ export default function EditPatientScreen() {
   );
 }
 
-const useStyles = makeStyles(({ Colors, Shadows }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
   },
   content: {
+    ...formColumn,
     padding: Spacing.base,
     paddingBottom: Spacing['4xl'],
   },

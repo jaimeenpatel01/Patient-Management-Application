@@ -1,7 +1,6 @@
 import React from 'react';
 import { Image, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useTranslation } from 'react-i18next';
 
 import { BorderRadius, Spacing, Typography, makeStyles } from '@/constants/theme';
 import { withAlpha } from '@/lib/colorUtils';
@@ -151,7 +150,6 @@ function Connector({ label }: { label: string }) {
 // ─── 1 · Welcome ─────────────────────────────────────────────────────────────
 
 export function WelcomeHero() {
-  const { t } = useTranslation();
   const { styles } = useStyles();
 
   return (
@@ -171,7 +169,7 @@ export function WelcomeHero() {
 
       <View style={styles.ruleRow}>
         <View style={styles.rule} />
-        <Text style={styles.ruleText}>{t('onboarding.hero.tagline')}</Text>
+        <Text style={styles.ruleText}>PHYSIO CLINIC MANAGEMENT</Text>
         <View style={styles.rule} />
       </View>
     </View>
@@ -181,14 +179,13 @@ export function WelcomeHero() {
 // ─── 2 · Documents ───────────────────────────────────────────────────────────
 
 export function DocumentsHero() {
-  const { t } = useTranslation();
   const { styles } = useStyles();
 
   return (
     <Card>
       <View style={styles.cardHeader}>
-        <Text style={styles.cardTitle}>{t('onboarding.hero.docTitle')}</Text>
-        <Chip label={t('onboarding.hero.docCount')} />
+        <Text style={styles.cardTitle}>Documents</Text>
+        <Chip label="6 FILES" />
       </View>
 
       <Divider />
@@ -198,23 +195,23 @@ export function DocumentsHero() {
           icon="document-text-outline"
           tone="info"
           title="Lumbar-spine-MRI.pdf"
-          subtitle={`${t('onboarding.hero.docMri')} · 2.4 MB · 12 Jan`}
+          subtitle={`${'MRI'} · 2.4 MB · 12 Jan`}
         />
         <Row
           icon="receipt-outline"
           tone="warning"
           title="Prescription-12Jan.jpg"
-          subtitle={`${t('onboarding.hero.docPrescription')} · 820 KB`}
+          subtitle={`${'Prescription'} · 820 KB`}
         />
         <Row
           icon="image-outline"
           tone="success"
           title="Progress-week-4.jpg"
-          subtitle={`${t('onboarding.hero.docPhoto')} · 1.1 MB`}
+          subtitle={`${'Progress photo'} · 1.1 MB`}
         />
       </View>
 
-      <Strip icon="lock-closed-outline">{t('onboarding.hero.docMore')}</Strip>
+      <Strip icon="lock-closed-outline">Plus x-rays, reports, exercise sheets and anything else.</Strip>
     </Card>
   );
 }
@@ -236,34 +233,33 @@ function SummarySection({ label, widths }: { label: string; widths: number[] }) 
 }
 
 export function SummaryHero() {
-  const { t } = useTranslation();
   const { Colors, Shadows, styles } = useStyles();
 
   return (
     <View style={styles.summaryWrap}>
       <View style={[styles.page, Shadows.xl]}>
         <View style={styles.pageBand}>
-          <Text style={styles.pageBandTitle}>{t('onboarding.hero.sumTitle')}</Text>
+          <Text style={styles.pageBandTitle}>PATIENT SUMMARY</Text>
           <Text style={styles.pageBandMark}>PhysioDesk</Text>
         </View>
 
         <View style={styles.pageBody}>
           <Text style={styles.pageName}>Rakesh Kumar</Text>
-          <Text style={styles.pageMeta}>{t('onboarding.hero.sumMeta')}</Text>
+          <Text style={styles.pageMeta}>34 years · Male · Home visit</Text>
 
           <Divider gap={Spacing.md} />
 
           <View style={styles.pageSections}>
-            <SummarySection label={t('onboarding.hero.sumBasic')} widths={[88, 64]} />
-            <SummarySection label={t('onboarding.hero.sumAttendance')} widths={[95, 78, 86]} />
-            <SummarySection label={t('onboarding.hero.sumPayments')} widths={[92, 70]} />
+            <SummarySection label="BASIC INFORMATION" widths={[88, 64]} />
+            <SummarySection label="ATTENDANCE HISTORY (24)" widths={[95, 78, 86]} />
+            <SummarySection label="PAYMENT HISTORY (8)" widths={[92, 70]} />
           </View>
         </View>
       </View>
 
       <View style={[styles.sharePill, Shadows.lg]}>
         <Ionicons name="share-outline" size={14} color={Colors.primary} />
-        <Text style={styles.sharePillText}>{t('onboarding.hero.share')}</Text>
+        <Text style={styles.sharePillText}>Share PDF</Text>
       </View>
     </View>
   );
@@ -272,7 +268,6 @@ export function SummaryHero() {
 // ─── 4 · Payments and invoices ───────────────────────────────────────────────
 
 export function PaymentsHero() {
-  const { t } = useTranslation();
   const { Colors, Shadows, styles } = useStyles();
 
   return (
@@ -280,18 +275,18 @@ export function PaymentsHero() {
       <Card style={styles.cardTight}>
         <Row
           icon="wallet-outline"
-          title={t('onboarding.hero.payAmount')}
-          subtitle={t('onboarding.hero.payMeta')}
-          chip={t('onboarding.hero.paid')}
+          title="₹1,200 received"
+          subtitle="Rakesh Kumar · UPI · Today"
+          chip="PAID"
           chipTone="success"
         />
       </Card>
 
-      <Connector label={t('onboarding.hero.payLink')} />
+      <Connector label="ONE TAP AWAY" />
 
       <View style={[styles.invoice, Shadows.xl]}>
         <View style={styles.pageBand}>
-          <Text style={styles.pageBandTitle}>{t('onboarding.hero.payInvoice')}</Text>
+          <Text style={styles.pageBandTitle}>TAX INVOICE</Text>
           <View style={styles.gstBadge}>
             <Text style={styles.gstBadgeText}>GSTIN</Text>
           </View>
@@ -304,17 +299,17 @@ export function PaymentsHero() {
           </View>
 
           <View style={styles.invoiceLine}>
-            <Text style={styles.invoiceItem}>{t('onboarding.hero.payItem')}</Text>
+            <Text style={styles.invoiceItem}>Physiotherapy · 4 sessions</Text>
             <Text style={styles.invoiceTotal}>₹4,800</Text>
           </View>
 
           <Divider gap={Spacing.md} />
 
           <View style={styles.cardHeader}>
-            <Chip label={t('onboarding.hero.paid')} tone="success" />
+            <Chip label="PAID" tone="success" />
             <View style={styles.shareInline}>
               <Ionicons name="share-outline" size={13} color={Colors.primary} />
-              <Text style={styles.sharePillText}>{t('onboarding.hero.share')}</Text>
+              <Text style={styles.sharePillText}>Share PDF</Text>
             </View>
           </View>
         </View>
@@ -342,21 +337,20 @@ function StatTile({ value, label }: { value: string; label: string }) {
 }
 
 export function ReportsHero() {
-  const { t } = useTranslation();
   const { Colors, styles } = useStyles();
   const lastIndex = REVENUE_BARS.length - 1;
 
   return (
     <Card>
       <View style={styles.cardHeader}>
-        <Text style={styles.cardTitle}>{t('onboarding.hero.repTitle')}</Text>
-        <Text style={styles.rowSubtitle}>{t('onboarding.hero.repRange')}</Text>
+        <Text style={styles.cardTitle}>Revenue trend</Text>
+        <Text style={styles.rowSubtitle}>Last 6 months</Text>
       </View>
 
       <View
         style={styles.chart}
         accessibilityRole="image"
-        accessibilityLabel={t('onboarding.hero.repChartLabel')}
+        accessibilityLabel="Paid revenue for the last six months, rising to ₹58.4k this month"
       >
         {REVENUE_BARS.map((height, i) => {
           const isCurrent = i === lastIndex;
@@ -390,8 +384,8 @@ export function ReportsHero() {
       <Divider />
 
       <View style={styles.statRow}>
-        <StatTile value="7" label={t('onboarding.hero.repNew')} />
-        <StatTile value="18" label={t('onboarding.hero.repReturning')} />
+        <StatTile value="7" label="New patients" />
+        <StatTile value="18" label="Returning" />
       </View>
 
       <Divider />
@@ -401,7 +395,7 @@ export function ReportsHero() {
           <Text style={styles.rankBadgeText}>1</Text>
         </View>
         <Text style={styles.rankLabel}>Lumbar strain</Text>
-        <Text style={styles.rowSubtitle}>{t('onboarding.hero.repPatients')}</Text>
+        <Text style={styles.rowSubtitle}>9 patients</Text>
       </View>
     </Card>
   );
@@ -422,7 +416,6 @@ function QueuedRow({ label, value }: { label: string; value: string }) {
 }
 
 export function DataHero() {
-  const { t } = useTranslation();
   const { styles } = useStyles();
 
   return (
@@ -432,30 +425,30 @@ export function DataHero() {
           icon="cloud-offline-outline"
           tone="warning"
           round
-          title={t('onboarding.hero.dataOffline')}
-          subtitle={t('onboarding.hero.dataPending')}
-          chip={t('onboarding.hero.dataQueued')}
+          title="Working offline"
+          subtitle="3 changes waiting to sync"
+          chip="QUEUED"
           chipTone="warning"
         />
 
         <Divider gap={Spacing.md} />
 
         <View style={styles.stack}>
-          <QueuedRow label={t('onboarding.hero.dataAttendance')} value="Rakesh Kumar" />
-          <QueuedRow label={t('onboarding.hero.dataPayment')} value="₹1,200" />
-          <QueuedRow label={t('onboarding.hero.dataPatient')} value="Sunita Devi" />
+          <QueuedRow label="Attendance" value="Rakesh Kumar" />
+          <QueuedRow label="Payment" value="₹1,200" />
+          <QueuedRow label="New patient" value="Sunita Devi" />
         </View>
 
         <Strip icon="cloud-done-outline" tone="success">
-          {t('onboarding.hero.dataSynced')}
+          {'Syncs by itself the moment you are back online.'}
         </Strip>
       </Card>
 
       <Card style={[styles.cardTight, styles.cardSpaced]}>
         <Row
           icon="download-outline"
-          title={t('onboarding.hero.dataExport')}
-          subtitle={t('onboarding.hero.dataExportSub')}
+          title="Export as CSV or PDF"
+          subtitle="Patients, payments or attendance"
         />
       </Card>
     </View>
@@ -464,33 +457,31 @@ export function DataHero() {
 
 // ─── 7 · Settings ────────────────────────────────────────────────────────────
 
-const SETTING_TILES: { icon: IoniconName; key: string; muted?: boolean }[] = [
-  { icon: 'business-outline', key: 'setClinic' },
-  { icon: 'moon-outline', key: 'setAppearance' },
-  { icon: 'globe-outline', key: 'setLanguage' },
-  { icon: 'person-outline', key: 'setProfile' },
-  { icon: 'lock-closed-outline', key: 'setPassword' },
-  { icon: 'help-circle-outline', key: 'setHelp' },
-  { icon: 'information-circle-outline', key: 'setAbout' },
-  { icon: 'trash-outline', key: 'setDelete', muted: true },
+const SETTING_TILES: { icon: IoniconName; label: string; muted?: boolean }[] = [
+  { icon: 'business-outline', label: 'Clinic & GSTIN' },
+  { icon: 'moon-outline', label: 'Appearance' },
+  { icon: 'person-outline', label: 'Profile & photo' },
+  { icon: 'lock-closed-outline', label: 'Change password' },
+  { icon: 'help-circle-outline', label: 'Help & support' },
+  { icon: 'information-circle-outline', label: 'About & version' },
+  { icon: 'trash-outline', label: 'Delete account', muted: true },
 ];
 
 export function SettingsHero() {
-  const { t } = useTranslation();
   const { Colors, styles } = useStyles();
 
   return (
     <Card>
       <View style={styles.tileGrid}>
-        {SETTING_TILES.map(({ icon, key, muted }) => (
-          <View key={key} style={styles.tile}>
+        {SETTING_TILES.map(({ icon, label, muted }) => (
+          <View key={label} style={styles.tile}>
             <Ionicons
               name={icon}
               size={15}
               color={muted ? Colors.textTertiary : Colors.primary}
             />
             <Text style={styles.tileLabel} numberOfLines={1}>
-              {t(`onboarding.hero.${key}`)}
+              {label}
             </Text>
           </View>
         ))}

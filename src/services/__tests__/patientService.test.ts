@@ -7,26 +7,29 @@
  * Tests cover:
  *   getPatients      — auth guard, status filter variants, DB error path, internal paging
  *   getPatientsPage  — auth guard, status scoping, range pagination
- *   searchPatients   — auth guard, happy path, DB error
  *   getPatientById   — auth guard, found, DB error
  *   createPatient    — auth guard, injects doctor_id, DB error
  *   updatePatient    — auth guard, happy path, DB error
- *   deletePatient    — auth guard, soft-delete (sets is_active=false), DB error
+ *   deletePatient    — auth guard, hard delete, document storage cleanup, DB error
  */
 
 // ── Module-level mock ─────────────────────────────────────────────────────────
 
-import { mockQueryResult, mockGetUser, supabase } from './__mocks__/supabase';
+import {
+  mockQueryResult,
+  mockGetUser,
+  supabase,
+  storageRemove,
+} from './__mocks__/supabase';
 
 jest.mock('@/lib/supabase', () => {
   const mock = require('./__mocks__/supabase');
-  return { supabase: mock.supabase };
+  return { supabase: mock.supabase, getCurrentUser: mock.getCurrentUser };
 });
 
 import {
   getPatients,
   getPatientsPage,
-  searchPatients,
   getPatientById,
   createPatient,
   updatePatient,
@@ -189,43 +192,6 @@ describe('getPatients paging', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// searchPatients
-// ─────────────────────────────────────────────────────────────────────────────
-
-describe('searchPatients', () => {
-  it('should return empty array with auth error when user is not authenticated', async () => {
-    mockGetUser(null);
-    const result = await searchPatients('Priya');
-    expect(result).toEqual({ data: [], error: 'Not authenticated' });
-  });
-
-  it('should return matching patients on success', async () => {
-    const patients = [makePatient()];
-    mockQueryResult({ data: patients, error: null });
-    const result = await searchPatients('Priya');
-    expect(result.error).toBeNull();
-    expect(result.data).toHaveLength(1);
-    expect(result.data[0].full_name).toBe('Priya Sharma');
-  });
-
-  it('should return empty array when no patients match', async () => {
-    mockQueryResult({ data: [], error: null });
-    const result = await searchPatients('NonExistent');
-    expect(result).toEqual({ data: [], error: null });
-  });
-
-  it('should return error on DB failure', async () => {
-    mockQueryResult({ data: null, error: { message: 'query timeout' } });
-    const result = await searchPatients('test');
-    expect(result).toEqual({ data: [], error: 'query timeout' });
-  });
-
-  it('should handle null data from DB gracefully', async () => {
-    mockQueryResult({ data: null, error: null });
-    const result = await searchPatients('anything');
-    expect(result).toEqual({ data: [], error: null });
-  });
-});
 
 // ─────────────────────────────────────────────────────────────────────────────
 // getPatientById
@@ -327,17 +293,22 @@ describe('updatePatient', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// deletePatient — soft-delete via is_active = false
+// deletePatient — hard delete; children cascade, storage files go by hand
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('deletePatient', () => {
+  beforeEach(() => {
+    storageRemove.mockClear();
+    (supabase.storage.from as jest.Mock).mockClear();
+  });
+
   it('should return auth error when user is not authenticated', async () => {
     mockGetUser(null);
     const result = await deletePatient('patient-uuid-001');
     expect(result).toEqual({ error: 'Not authenticated' });
   });
 
-  it('should return { error: null } on successful soft-delete', async () => {
+  it('should return { error: null } on a successful delete', async () => {
     mockQueryResult({ data: null, error: null });
     const result = await deletePatient('patient-uuid-001');
     expect(result).toEqual({ error: null });
@@ -349,9 +320,30 @@ describe('deletePatient', () => {
     expect(result).toEqual({ error: 'violates row-level security policy' });
   });
 
-  it('should call supabase.from with "patients" during delete', async () => {
+  it('should delete the row rather than flag it inactive', async () => {
     mockQueryResult({ data: null, error: null });
     await deletePatient('patient-uuid-001');
     expect(supabase.from).toHaveBeenCalledWith('patients');
+    const chain = (supabase.from as jest.Mock).mock.results.at(-1)?.value;
+    expect(chain.delete).toHaveBeenCalled();
+    expect(chain.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({ is_active: false }),
+    );
+  });
+
+  it('should remove the patient document files from storage first', async () => {
+    mockQueryResult({
+      data: [{ storage_path: 'p1/a.pdf' }, { storage_path: 'p1/b.jpg' }],
+      error: null,
+    });
+    await deletePatient('patient-uuid-001');
+    expect(supabase.storage.from).toHaveBeenCalledWith('medical_documents');
+    expect(storageRemove).toHaveBeenCalledWith(['p1/a.pdf', 'p1/b.jpg']);
+  });
+
+  it('should skip the storage call when the patient has no documents', async () => {
+    mockQueryResult({ data: [], error: null });
+    await deletePatient('patient-uuid-001');
+    expect(storageRemove).not.toHaveBeenCalled();
   });
 });

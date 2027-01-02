@@ -45,13 +45,10 @@ import {
   deletePayment,
 } from '@/services/paymentService';
 import {
-  getConsultations,
   createConsultation,
   updateConsultation,
   deleteConsultation,
-  getDiagnoses,
   createDiagnosis,
-  getTreatments,
   createTreatment,
 } from '@/services/medicalService';
 

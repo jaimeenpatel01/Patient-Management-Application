@@ -2,7 +2,6 @@ import React, { useState, useCallback, useRef, useEffect, memo, useMemo } from '
 import { View, Text, SectionList, TouchableOpacity, RefreshControl, ScrollView } from 'react-native';
 import { useRouter, useFocusEffect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import { useAlert } from '@/contexts/AlertContext';
 import { useAuth } from '@/hooks/useAuth';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
@@ -11,9 +10,13 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { getPayments, deletePayment, getRevenueStatistics, PaymentWithPatient, RevenueStats } from '@/services/offline/paymentService.offline';
 import { groupItemsByDate, toLocalDateString } from '@/lib/formatters';
+import { collectedAmount } from '@/lib/paymentTotals';
 import { generateInvoiceHtml, getInvoiceNumber } from '@/lib/invoiceTemplate';
 import { invoiceFileName } from '@/lib/exportFileName';
 import { sharePdf } from '@/lib/pdfExport';
+import { contentColumn } from '@/lib/responsive';
+import { useLayout } from '@/hooks/useLayout';
+import { FilterDatePicker } from '@/components/ui/FilterDatePicker';
 
 const PAGE_SIZE = 20;
 
@@ -33,8 +36,8 @@ interface PaymentItemProps {
 const PaymentItem = memo(function PaymentItem({ item, onMenuPress, isFirst, isLast }: PaymentItemProps) {
   const { Colors, styles } = useStyles();
   const patientName = item.patient?.full_name || 'Unknown Patient';
-  const statusLabel =
-    item.status === 'paid' ? 'Paid' : item.status === 'partially_paid' ? 'Partial' : 'Pending';
+  const isPartial = item.status === 'partially_paid';
+  const statusLabel = item.status === 'paid' ? 'Paid' : isPartial ? 'Partial' : 'Pending';
   const statusColor = item.status === 'paid' ? Colors.primaryDark : Colors.warningDeep;
 
   return (
@@ -60,7 +63,10 @@ const PaymentItem = memo(function PaymentItem({ item, onMenuPress, isFirst, isLa
         )}
       </View>
       <View style={styles.amountInfo}>
-        <Text style={styles.amountText}>₹{item.amount.toLocaleString()}</Text>
+        <Text style={styles.amountText}>₹{collectedAmount(item).toLocaleString()}</Text>
+        {isPartial && (
+          <Text style={styles.amountSubtext}>of ₹{item.amount.toLocaleString()}</Text>
+        )}
         <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
       </View>
       <TouchableOpacity onPress={() => onMenuPress(item.id)} style={styles.actionBtn}>
@@ -73,6 +79,8 @@ const PaymentItem = memo(function PaymentItem({ item, onMenuPress, isFirst, isLa
 export default function PaymentsScreen() {
   const { Colors, Shadows, styles } = useStyles();
   const { overlayHeight } = useTabBarMetrics();
+  // Keeps the FAB on the corner of the content column on a wide screen.
+  const { gutter } = useLayout();
   const router = useRouter();
   const { showAlert } = useAlert();
   const { profile } = useAuth();
@@ -115,20 +123,21 @@ export default function PaymentsScreen() {
     const key = buildCacheKey(statusFilter, targetDate);
     const formattedDate = targetDate ? toLocalDateString(targetDate) : undefined;
 
-    try {
-      const res = await getPayments(pageNumber, PAGE_SIZE, statusFilter, formattedDate);
-      if (res.error) return;
+    // Released before the early return rather than in a `finally`: the React
+    // Compiler cannot lower a try statement without a catch clause and skips
+    // optimising the entire component when it meets one. `getPayments` returns
+    // its failures as `res.error` and does not throw, so nothing is swallowed.
+    const res = await getPayments(pageNumber, PAGE_SIZE, statusFilter, formattedDate);
+    isFetchingRef.current = false;
+    if (res.error) return;
 
-      setPayments(prev => {
-        const next = pageNumber === 0 ? res.data : [...prev, ...res.data];
-        cacheRef.current.set(key, { payments: next, page: pageNumber, hasMore: res.data.length >= PAGE_SIZE });
-        return next;
-      });
-      setHasMore(res.data.length >= PAGE_SIZE);
-      setPage(pageNumber);
-    } finally {
-      isFetchingRef.current = false;
-    }
+    setPayments(prev => {
+      const next = pageNumber === 0 ? res.data : [...prev, ...res.data];
+      cacheRef.current.set(key, { payments: next, page: pageNumber, hasMore: res.data.length >= PAGE_SIZE });
+      return next;
+    });
+    setHasMore(res.data.length >= PAGE_SIZE);
+    setPage(pageNumber);
   }, []);
 
   const fetchStats = useCallback(async () => {
@@ -176,12 +185,9 @@ export default function PaymentsScreen() {
     applyFilter(status, filterDate);
   };
 
-  const handleDateChange = (event: any, selectedDate?: Date) => {
-    setShowDatePicker(false);
-    if (event.type === 'set' && selectedDate) {
-      setFilterDate(selectedDate);
-      applyFilter(filterStatus, selectedDate);
-    }
+  const handleDateSelect = (selectedDate: Date) => {
+    setFilterDate(selectedDate);
+    applyFilter(filterStatus, selectedDate);
   };
 
   const clearDateFilter = () => {
@@ -194,15 +200,15 @@ export default function PaymentsScreen() {
       showAlert('Error', 'Profile not loaded. Please try again.');
       return;
     }
+    // Read outside the try: the React Compiler rejects optional chaining and
+    // other value blocks inside a try statement, and bails out of the component.
+    const patientName = payment.patient?.full_name || 'Unknown Patient';
+    const patientPhone = payment.patient?.phone || undefined;
+    const invoiceNumber = getInvoiceNumber(payment);
     try {
-      const patientName = payment.patient?.full_name || 'Unknown Patient';
-      const invoiceNumber = getInvoiceNumber(payment);
       const html = generateInvoiceHtml(
         payment,
-        {
-          full_name: patientName,
-          phone: payment.patient?.phone || undefined,
-        },
+        { full_name: patientName, phone: patientPhone },
         profile
       );
       await sharePdf(
@@ -231,8 +237,14 @@ export default function PaymentsScreen() {
     ]);
   };
   
+  // The day's total is summed here rather than in renderSectionHeader, which
+  // the list calls on every render pass for every visible section.
   const sections = useMemo(
-    () => groupItemsByDate(payments, (p) => p.payment_date),
+    () =>
+      groupItemsByDate(payments, (p) => p.payment_date).map((section) => ({
+        ...section,
+        total: section.data.reduce((sum, p) => sum + collectedAmount(p), 0),
+      })),
     [payments]
   );
 
@@ -246,7 +258,7 @@ export default function PaymentsScreen() {
 
         <View style={styles.heroStatsRow}>
           <View style={styles.heroStat}>
-            <Text style={styles.heroStatLabel}>All-time earnings</Text>
+            <Text style={styles.heroStatLabel}>Total Earnings</Text>
             <Text style={styles.heroStatValue}>₹{stats.totalPaid.toLocaleString()}</Text>
           </View>
           <View style={styles.heroStat}>
@@ -311,14 +323,12 @@ export default function PaymentsScreen() {
         }} 
       />
 
-      {showDatePicker && (
-        <DateTimePicker
-          value={filterDate || new Date()}
-          mode="date"
-          display="default"
-          onChange={handleDateChange}
-        />
-      )}
+      <FilterDatePicker
+        visible={showDatePicker}
+        value={filterDate}
+        onSelect={handleDateSelect}
+        onClose={() => setShowDatePicker(false)}
+      />
 
       <SectionList
         sections={sections}
@@ -331,12 +341,10 @@ export default function PaymentsScreen() {
             isLast={index === section.data.length - 1}
           />
         )}
-        renderSectionHeader={({ section: { title, data } }) => (
+        renderSectionHeader={({ section: { title, total } }) => (
           <View style={styles.sectionHeaderContainer}>
             <Text style={styles.sectionHeaderText}>{title.toUpperCase()}</Text>
-            <Text style={styles.sectionHeaderTotal}>
-              ₹{data.reduce((sum, p) => sum + p.amount, 0).toLocaleString()}
-            </Text>
+            <Text style={styles.sectionHeaderTotal}>₹{total.toLocaleString()}</Text>
           </View>
         )}
         ListHeaderComponent={renderHeader}
@@ -396,7 +404,7 @@ export default function PaymentsScreen() {
       />
 
       <TouchableOpacity 
-        style={[styles.fab, { bottom: overlayHeight }]}
+        style={[styles.fab, { bottom: overlayHeight, right: gutter + Spacing.lg }]}
         onPress={() => router.push('/payment/add' as any)}
       >
         <Ionicons name="add" size={30} color={Colors.textInverse} />
@@ -407,7 +415,7 @@ export default function PaymentsScreen() {
 
 const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
-  listContent: { padding: Spacing.base, paddingBottom: Spacing['6xl'], paddingTop: Spacing.md },
+  listContent: { ...contentColumn, padding: Spacing.base, paddingBottom: Spacing['6xl'], paddingTop: Spacing.md },
   
   dashboardContainer: { marginBottom: Spacing.md },
 
@@ -528,6 +536,7 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
 
   amountInfo: { alignItems: 'flex-end' },
   amountText: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.text },
+  amountSubtext: { fontSize: Typography.xs, color: Colors.textTertiary, marginTop: 1 },
   statusText: { fontSize: Typography.xs, fontWeight: Typography.semibold, marginTop: 2 },
 
   actionBtn: { padding: Spacing.xs },

@@ -8,7 +8,6 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 /** What actually gets rendered, once 'system' has been resolved. */
 export type ColorScheme = 'light' | 'dark';
 
-export const THEME_MODES: readonly ThemeMode[] = ['light', 'dark', 'system'];
 
 const FALLBACK_MODE: ThemeMode = 'system';
 const FALLBACK_SCHEME: ColorScheme = 'light';

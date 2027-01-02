@@ -6,6 +6,7 @@ import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme
 import { LoadingScreen } from '@/components/ui/LoadingScreen';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { getInitials } from '@/lib/formatters';
+import { contentColumn } from '@/lib/responsive';
 import {
   getRevenueTrend,
   getPatientRetentionStats,
@@ -232,12 +233,13 @@ function StatTile({ icon, label, value, color, backgroundColor }: StatTileProps)
 
 const BAR_CHART_HEIGHT = 140;
 
-const useStyles = makeStyles(({ Colors, Shadows }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
   },
   content: {
+    ...contentColumn,
     padding: Spacing.base,
     paddingBottom: Spacing['4xl'],
   },

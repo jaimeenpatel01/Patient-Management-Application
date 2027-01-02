@@ -49,6 +49,26 @@ function makeChain(): object {
   return chain;
 }
 
+// ── Storage ───────────────────────────────────────────────────────────────────
+// Only the calls services actually make; each resolves to { data, error }.
+
+let _storageResult: { data: unknown; error: unknown } = { data: null, error: null };
+
+/** Set what the next storage call resolves to. */
+export function mockStorageResult(result: { data: unknown; error: unknown }): void {
+  _storageResult = result;
+}
+
+export const storageRemove = jest.fn(() => Promise.resolve(_storageResult));
+export const storageUpload = jest.fn(() => Promise.resolve(_storageResult));
+export const storageCreateSignedUrl = jest.fn(() => Promise.resolve(_storageResult));
+
+const _storageBucket = {
+  remove: storageRemove,
+  upload: storageUpload,
+  createSignedUrl: storageCreateSignedUrl,
+};
+
 const _chain = makeChain();
 
 export const supabase = {
@@ -56,8 +76,32 @@ export const supabase = {
     getUser: jest.fn(() =>
       Promise.resolve({ data: { user: _authUser }, error: null })
     ),
+    getSession: jest.fn(() =>
+      Promise.resolve({
+        data: { session: _authUser ? { user: _authUser } : null },
+        error: null,
+      })
+    ),
   },
   from: jest.fn(() => _chain),
   // RPCs resolve through the same chain, so `.single()` still works.
   rpc: jest.fn(() => _chain),
+  storage: { from: jest.fn(() => _storageBucket) },
 };
+
+/**
+ * Mirrors `getCurrentUser` in the real module. Services call this instead of
+ * `supabase.auth.getUser()`, so `mockGetUser(null)` still drives every
+ * "Not authenticated" assertion.
+ */
+export const getCurrentUser = jest.fn(() => Promise.resolve(_authUser));
+
+/** Reset every mock and stub result to its default. Call from beforeEach. */
+export function resetSupabaseMock(): void {
+  _queryResult = { data: null, error: null };
+  _storageResult = { data: null, error: null };
+  _authUser = { id: 'doctor-uuid' };
+  storageRemove.mockClear();
+  storageUpload.mockClear();
+  storageCreateSignedUrl.mockClear();
+}

@@ -14,6 +14,7 @@ import type { Patient } from '@/types';
 import { getPatients } from '@/services/offline/patientService.offline';
 import { useAlert } from '@/contexts/AlertContext';
 import { toLocalDateString } from '@/lib/formatters';
+import { formColumn } from '@/lib/responsive';
 
 export default function MarkAttendanceScreen() {
   const { Colors, styles } = useStyles();
@@ -200,7 +201,7 @@ export default function MarkAttendanceScreen() {
 const useStyles = makeStyles(({ Colors }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
   centered: { justifyContent: 'center', alignItems: 'center' },
-  content: { padding: Spacing.base, paddingBottom: Spacing.xl },
+  content: { ...formColumn, padding: Spacing.base, paddingBottom: Spacing.xl },
   row: {
     flexDirection: 'row',
     gap: Spacing.md,

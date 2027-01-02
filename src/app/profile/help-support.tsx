@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { SUPPORT_EMAIL } from '@/constants/options';
 import { useOnboarding } from '@/contexts/OnboardingContext';
+import { formColumn } from '@/lib/responsive';
 
 // ─── FAQ Data ─────────────────────────────────────────────────────────────────
 
@@ -198,12 +199,13 @@ function FAQItem({ question, answer }: FAQItemProps) {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const useStyles = makeStyles(({ Colors, Shadows }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
   },
   content: {
+    ...formColumn,
     padding: Spacing.base,
     paddingBottom: Spacing['3xl'],
     paddingTop: Spacing.lg,

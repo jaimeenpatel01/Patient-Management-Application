@@ -10,7 +10,6 @@ import {
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useTranslation } from 'react-i18next';
 import { getPatients, updatePatient } from '@/services/offline/patientService.offline';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { useTabBarMetrics } from '@/hooks/useTabBarMetrics';
@@ -22,6 +21,8 @@ import { useToast } from '@/contexts/ToastContext';
 import { getReadableError } from '@/lib/errorMessages';
 import { getInitials } from '@/lib/formatters';
 import type { Patient } from '@/types';
+import { contentColumn } from '@/lib/responsive';
+import { useLayout } from '@/hooks/useLayout';
 
 // Lets the toggle's thumb animation finish before the row leaves the current tab.
 const STATUS_CHANGE_DELAY_MS = 250;
@@ -29,7 +30,8 @@ const STATUS_CHANGE_DELAY_MS = 250;
 export default function PatientsScreen() {
   const { Colors, Shadows, styles } = useStyles();
   const { overlayHeight } = useTabBarMetrics();
-  const { t } = useTranslation();
+  // Keeps the FAB on the corner of the content column on a wide screen.
+  const { gutter } = useLayout();
   const router = useRouter();
   const { showToast } = useToast();
   const [patients, setPatients] = useState<Patient[]>([]);
@@ -63,10 +65,10 @@ export default function PatientsScreen() {
 
   const statusOptions = React.useMemo(
     () => [
-      { label: t('patients.active'), value: 'active' as const },
-      { label: t('patients.inactive'), value: 'inactive' as const },
+      { label: 'Active', value: 'active' as const },
+      { label: 'Inactive', value: 'inactive' as const },
     ],
-    [t]
+    []
   );
 
   const filteredPatients = React.useMemo(() => {
@@ -107,18 +109,18 @@ export default function PatientsScreen() {
         <Text style={[styles.patientName, item.is_active === false && { color: Colors.textSecondary }]} numberOfLines={1}>{item.full_name}</Text>
         <View style={styles.patientMeta}>
           <Ionicons name="call-outline" size={14} color={Colors.textTertiary} />
-          <Text style={styles.patientMetaText}>{item.phone || t('patients.noPhone')}</Text>
+          <Text style={styles.patientMetaText}>{item.phone || 'No phone'}</Text>
         </View>
       </View>
       <StatusToggle
         value={item.is_active !== false}
         onToggle={(next) => changePatientStatus(item, next)}
-        activeLabel={t('patients.active')}
-        inactiveLabel={t('patients.inactive')}
-        accessibilityLabel={t('patients.statusToggleLabel', { name: item.full_name })}
+        activeLabel="Active"
+        inactiveLabel="Inactive"
+        accessibilityLabel={`Active status for ${item.full_name}`}
       />
     </TouchableOpacity>
-  ), [router, t, changePatientStatus, styles, Colors, Shadows]);
+  ), [router, changePatientStatus, styles, Colors, Shadows]);
 
   if (isLoading && patients.length === 0) {
     return (
@@ -136,7 +138,7 @@ export default function PatientsScreen() {
           patients={patients} // pass all patients so user can search globally if needed
           loading={isLoading}
           value={null}
-          placeholder={t('patients.searchPlaceholder')}
+          placeholder="Search for a patient"
           onSelect={(patient) => router.push(`/patient/${patient.id}` as any)}
           style={{ 
             backgroundColor: Colors.surface, 
@@ -166,8 +168,8 @@ export default function PatientsScreen() {
       {filteredPatients.length > 0 && (
         <View style={styles.countContainer}>
           <Text style={styles.countText}>
-            {filteredPatients.length} {filterStatus === 'active' ? t('patients.active') : t('patients.inactive')}{' '}
-            {filteredPatients.length !== 1 ? t('patients.patientCountSuffixPlural') : t('patients.patientCountSuffix')}
+            {filteredPatients.length} {filterStatus === 'active' ? 'Active' : 'Inactive'}{' '}
+            {filteredPatients.length !== 1 ? 'patients' : 'patient'}
           </Text>
         </View>
       )}
@@ -176,11 +178,11 @@ export default function PatientsScreen() {
       {filteredPatients.length === 0 && !isLoading ? (
         <EmptyState
           icon={filterStatus === 'active' ? "people-outline" : "archive-outline"}
-          title={filterStatus === 'active' ? t('patients.noActiveTitle') : t('patients.noInactiveTitle')}
+          title={filterStatus === 'active' ? 'No Active Patients' : 'No Inactive Patients'}
           subtitle={filterStatus === 'active'
-            ? t('patients.noActiveSubtitle')
-            : t('patients.noInactiveSubtitle')}
-          actionLabel={filterStatus === 'active' ? t('patients.addPatient') : undefined}
+            ? 'Add your first patient to get started with managing their records.'
+            : "You don't have any inactive or deleted patients."}
+          actionLabel={filterStatus === 'active' ? 'Add Patient' : undefined}
           onAction={filterStatus === 'active' ? () => router.push('/patient/add' as any) : undefined}
         />
       ) : (
@@ -203,7 +205,7 @@ export default function PatientsScreen() {
 
       {/* Floating Action Button */}
       <TouchableOpacity
-        style={[styles.fab, { bottom: overlayHeight }]}
+        style={[styles.fab, { bottom: overlayHeight, right: gutter + Spacing.lg }]}
         onPress={() => router.push('/patient/add' as any)}
         activeOpacity={0.8}
       >
@@ -225,6 +227,7 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     backgroundColor: Colors.background,
   },
   headerContainer: {
+    ...contentColumn,
     paddingHorizontal: Spacing.base,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.sm,
@@ -237,6 +240,7 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
   },
 
   errorBanner: {
+    ...contentColumn,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.errorLight,
@@ -250,6 +254,7 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     flex: 1,
   },
   countContainer: {
+    ...contentColumn,
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm,
   },
@@ -259,6 +264,7 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     fontWeight: Typography.medium,
   },
   listContent: {
+    ...contentColumn,
     paddingHorizontal: Spacing.base,
     paddingBottom: Spacing['6xl'],
   },

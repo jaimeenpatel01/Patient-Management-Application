@@ -1,8 +1,8 @@
-import { supabase } from '@/lib/supabase';
+import { getCurrentUser, supabase } from '@/lib/supabase';
 import type { Attendance } from '@/types';
 
 export async function getAttendances(date?: string, page = 0, pageSize = 20): Promise<{ data: Attendance[]; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: [], error: 'Not authenticated' };
 
   let query = supabase
@@ -34,7 +34,7 @@ export async function getAttendances(date?: string, page = 0, pageSize = 20): Pr
  * doctor's 20 most recent visits across *all* patients happened to cover.
  */
 export async function getAttendancesByPatientId(patientId: string): Promise<{ data: Attendance[]; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: [], error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -50,7 +50,7 @@ export async function getAttendancesByPatientId(patientId: string): Promise<{ da
 }
 
 export async function getAttendanceById(id: string): Promise<{ data: Attendance | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -65,7 +65,7 @@ export async function getAttendanceById(id: string): Promise<{ data: Attendance 
 }
 
 export async function createAttendance(input: Omit<Attendance, 'id' | 'created_at' | 'updated_at' | 'doctor_id'>): Promise<{ data: Attendance | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -79,7 +79,7 @@ export async function createAttendance(input: Omit<Attendance, 'id' | 'created_a
 }
 
 export async function updateAttendance(id: string, input: Partial<Omit<Attendance, 'id' | 'created_at' | 'updated_at' | 'doctor_id'>>): Promise<{ data: Attendance | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -95,7 +95,7 @@ export async function updateAttendance(id: string, input: Partial<Omit<Attendanc
 }
 
 export async function deleteAttendance(id: string): Promise<{ error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { error: 'Not authenticated' };
 
   const { error } = await supabase

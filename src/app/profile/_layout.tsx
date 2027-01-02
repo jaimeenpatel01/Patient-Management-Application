@@ -11,7 +11,6 @@ export default function ProfileLayout() {
       <Stack.Screen name="data-export" options={{ title: 'Export Data' }} />
       <Stack.Screen name="help-support" options={{ title: 'Help & Support' }} />
       <Stack.Screen name="about" options={{ title: 'About PhysioDesk' }} />
-      <Stack.Screen name="language" options={{ title: 'Language' }} />
       <Stack.Screen name="appearance" options={{ title: 'Appearance' }} />
       <Stack.Screen name="reports" options={{ title: 'Business Reports' }} />
     </Stack>

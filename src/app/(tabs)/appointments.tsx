@@ -2,7 +2,6 @@ import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { View, Text, SectionList, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
 import { useRouter, useFocusEffect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import { useAlert } from '@/contexts/AlertContext';
 import { useToast } from '@/contexts/ToastContext';
 import {
@@ -23,6 +22,9 @@ import { CancelSeriesDialog } from '@/components/ui/CancelSeriesDialog';
 import { formatTime12Hour, formatRecurrenceSummary, groupItemsByDate, toLocalDateString } from '@/lib/formatters';
 import { HISTORY_MONTHS, segmentDateRange, type AppointmentSegment } from '@/lib/appointmentWindow';
 import type { Appointment } from '@/types';
+import { contentColumn } from '@/lib/responsive';
+import { useLayout } from '@/hooks/useLayout';
+import { FilterDatePicker } from '@/components/ui/FilterDatePicker';
 
 const PAGE_SIZE = 20;
 
@@ -34,6 +36,8 @@ const SEGMENT_OPTIONS: { label: string; value: AppointmentSegment }[] = [
 export default function AppointmentsScreen() {
   const { Colors, Shadows, styles } = useStyles();
   const { overlayHeight } = useTabBarMetrics();
+  // Keeps the FAB on the corner of the content column on a wide screen.
+  const { gutter } = useLayout();
   const router = useRouter();
   const { showAlert } = useAlert();
   const { showToast } = useToast();
@@ -96,11 +100,36 @@ export default function AppointmentsScreen() {
     }
   }, [filterDate, segment]);
 
+  // The top-up runs *beside* the list read, not in front of it. It used to be
+  // chained — `topUpSeriesIfNeeded().finally(() => loadAppointments(...))` — so
+  // every focus of this tab held the screen blank for a full extra set of round
+  // trips before the first appointment could render, even though the top-up
+  // almost never has anything to do (a series is only extended once its last
+  // occurrence falls inside two weeks).
+  //
+  // Running them concurrently means a top-up that *did* insert something lands
+  // after the list has already been read, so that rare case re-reads. The
+  // superseded-request guard in `loadAppointments` handles the ordering if the
+  // user changes segment in between.
   useFocusEffect(
     useCallback(() => {
-      topUpSeriesIfNeeded().finally(() => {
-        loadAppointments(0, true).finally(() => setIsLoading(false));
-      });
+      // Guards the re-read below. Without it a top-up still in flight when the
+      // user switches segment would call the *previous* closure's
+      // `loadAppointments`, which takes a fresh request id and so would win
+      // against the segment the user actually picked.
+      let active = true;
+
+      loadAppointments(0, true).finally(() => setIsLoading(false));
+
+      topUpSeriesIfNeeded()
+        .then(({ added }) => {
+          if (active && added > 0) loadAppointments(0, true);
+        })
+        .catch(() => {});
+
+      return () => {
+        active = false;
+      };
     }, [loadAppointments])
   );
 
@@ -123,13 +152,10 @@ export default function AppointmentsScreen() {
     setIsLoading(true);
   };
 
-  const handleDateChange = (event: any, selectedDate?: Date) => {
-    setShowDatePicker(false);
-    if (event.type === 'set' && selectedDate) {
-      setFilterDate(selectedDate);
-      setAppointments([]);
-      setIsLoading(true);
-    }
+  const handleDateSelect = (selectedDate: Date) => {
+    setFilterDate(selectedDate);
+    setAppointments([]);
+    setIsLoading(true);
   };
 
   const clearDateFilter = () => {
@@ -418,14 +444,12 @@ export default function AppointmentsScreen() {
         }}
       />
 
-      {showDatePicker && (
-        <DateTimePicker
-          value={filterDate || new Date()}
-          mode="date"
-          display="default"
-          onChange={handleDateChange}
-        />
-      )}
+      <FilterDatePicker
+        visible={showDatePicker}
+        value={filterDate}
+        onSelect={handleDateSelect}
+        onClose={() => setShowDatePicker(false)}
+      />
 
       {renderListControls()}
 
@@ -485,7 +509,7 @@ export default function AppointmentsScreen() {
         onConfirm={handleConfirmCancelSeries}
       />
 
-      <TouchableOpacity style={[styles.fab, { bottom: overlayHeight }]} onPress={() => router.push('/appointment/add' as any)} activeOpacity={0.8}>
+      <TouchableOpacity style={[styles.fab, { bottom: overlayHeight, right: gutter + Spacing.lg }]} onPress={() => router.push('/appointment/add' as any)} activeOpacity={0.8}>
         <Ionicons name="add" size={28} color={Colors.textInverse} />
       </TouchableOpacity>
     </View>
@@ -501,9 +525,11 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     fontSize: Typography.sm,
     color: Colors.textTertiary,
   },
-  listContent: { padding: Spacing.base, paddingBottom: Spacing['6xl'], paddingTop: 0 },
+  listContent: { ...contentColumn, padding: Spacing.base, paddingBottom: Spacing['6xl'], paddingTop: 0 },
 
   controlsContainer: {
+
+    ...contentColumn,
     paddingHorizontal: Spacing.base,
     paddingTop: Spacing.md,
   },

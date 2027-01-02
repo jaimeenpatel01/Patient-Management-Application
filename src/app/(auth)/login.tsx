@@ -1,23 +1,21 @@
 import React, { useState } from 'react';
 import {
   View,
+  useWindowDimensions,
   Text,
   TouchableOpacity,
   Image,
-  Dimensions,
   Platform,
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/contexts/ToastContext';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
-
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+import { authColumn } from '@/lib/responsive';
 
 const GOOGLE_SIGN_IN_ENABLED = true;
 // App Store guideline 4.8: Sign in with Apple only where Apple's own native
@@ -36,8 +34,11 @@ function CrossMark({ style }: { style?: object }) {
 }
 
 export default function LoginScreen() {
+  // Read live, not once at module load: an Android tablet can resize the app
+  // (split-screen, foldable), and a decoration sized for the launch window
+  // stays that size for the rest of the process.
+  const { width: winW, height: winH } = useWindowDimensions();
   const { Colors, styles } = useStyles();
-  const { t } = useTranslation();
   const { signIn, signInWithGoogle, signInWithApple } = useAuth();
   const { showToast } = useToast();
 
@@ -51,23 +52,23 @@ export default function LoginScreen() {
 
   const validateForm = (): boolean => {
     if (!email.trim()) {
-      setError(t('login.errorEmailRequired'));
+      setError('Please enter your email address.');
       return false;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email.trim())) {
-      setError(t('login.errorEmailInvalid'));
+      setError('Please enter a valid email address.');
       return false;
     }
 
     if (!password) {
-      setError(t('login.errorPasswordRequired'));
+      setError('Please enter your password.');
       return false;
     }
 
     if (password.length < 6) {
-      setError(t('login.errorPasswordLength'));
+      setError('Password must be at least 6 characters.');
       return false;
     }
 
@@ -104,17 +105,39 @@ export default function LoginScreen() {
       {/* ── Background decoration ── */}
 
       {/* Bottom teal wave blob — outer ring */}
-      <View style={styles.waveOuter} pointerEvents="none">
-        <View style={styles.waveInner} />
+      <View
+        style={[
+          styles.waveOuter,
+          {
+            bottom: -winH * 0.29,
+            left: -winW * 0.25,
+            width: winW * 1.5,
+            height: winH * 0.42,
+            borderRadius: winW * 0.75,
+          },
+        ]}
+        pointerEvents="none"
+      >
+        <View
+          style={[
+            styles.waveInner,
+            {
+              width: winW * 1.3,
+              height: winH * 0.36,
+              borderRadius: winW * 0.65,
+              marginBottom: -winH * 0.02,
+            },
+          ]}
+        />
       </View>
 
       {/* Scattered "+" cross marks */}
-      <CrossMark style={{ top: SCREEN_HEIGHT * 0.08,  left: SCREEN_WIDTH * 0.08 }} />
-      <CrossMark style={{ top: SCREEN_HEIGHT * 0.14,  right: SCREEN_WIDTH * 0.1 }} />
-      <CrossMark style={{ top: SCREEN_HEIGHT * 0.55,  left: SCREEN_WIDTH * 0.06 }} />
-      <CrossMark style={{ top: SCREEN_HEIGHT * 0.62,  right: SCREEN_WIDTH * 0.07 }} />
-      <CrossMark style={{ bottom: SCREEN_HEIGHT * 0.22, left: SCREEN_WIDTH * 0.14 }} />
-      <CrossMark style={{ bottom: SCREEN_HEIGHT * 0.18, right: SCREEN_WIDTH * 0.12 }} />
+      <CrossMark style={{ top: winH * 0.08, left: winW * 0.08 }} />
+      <CrossMark style={{ top: winH * 0.14, right: winW * 0.1 }} />
+      <CrossMark style={{ top: winH * 0.55, left: winW * 0.06 }} />
+      <CrossMark style={{ top: winH * 0.62, right: winW * 0.07 }} />
+      <CrossMark style={{ bottom: winH * 0.22, left: winW * 0.14 }} />
+      <CrossMark style={{ bottom: winH * 0.18, right: winW * 0.12 }} />
 
       {/* ── Scrollable content ── */}
       <KeyboardAwareScrollView
@@ -131,13 +154,13 @@ export default function LoginScreen() {
             source={require('@/assets/images/icon.png')}
             style={styles.appIcon}
           />
-          <Text style={styles.appName}>{t('login.appName')}</Text>
-          <Text style={styles.appTagline}>{t('login.appTagline')}</Text>
+          <Text style={styles.appName}>PhysioDesk</Text>
+          <Text style={styles.appTagline}>Manage your clinic efficiently</Text>
         </View>
 
         {/* Login Form */}
         <View style={styles.formCard}>
-          <Text style={styles.formTitle}>{t('login.signIn')}</Text>
+          <Text style={styles.formTitle}>Sign In</Text>
 
           {error ? (
             <View style={styles.errorContainer}>
@@ -149,8 +172,8 @@ export default function LoginScreen() {
           {showEmailForm ? (
             <>
               <Input
-                label={t('login.emailLabel')}
-                placeholder={t('login.emailPlaceholder')}
+                label="Email"
+                placeholder="doctor@clinic.com"
                 leftIcon="mail-outline"
                 keyboardType="email-address"
                 autoComplete="email"
@@ -162,8 +185,8 @@ export default function LoginScreen() {
               />
 
               <Input
-                label={t('login.passwordLabel')}
-                placeholder={t('login.passwordPlaceholder')}
+                label="Password"
+                placeholder="Enter your password"
                 leftIcon="lock-closed-outline"
                 secureTextEntry
                 autoComplete="password"
@@ -177,7 +200,7 @@ export default function LoginScreen() {
               />
 
               <Button
-                title={t('login.signIn')}
+                title="Sign In"
                 onPress={handleLogin}
                 loading={isLoading}
                 size="lg"
@@ -187,7 +210,7 @@ export default function LoginScreen() {
                 style={styles.forgotButton}
                 onPress={() => router.push('/(auth)/forgot-password')}
               >
-                <Text style={styles.forgotText}>{t('login.forgotPassword')}</Text>
+                <Text style={styles.forgotText}>Forgot Password?</Text>
               </TouchableOpacity>
             </>
           ) : (
@@ -197,7 +220,7 @@ export default function LoginScreen() {
               activeOpacity={0.7}
             >
               <Ionicons name="mail" size={24} color={Colors.text} />
-              <Text style={styles.emailOptionText}>{t('login.emailAndPassword')}</Text>
+              <Text style={styles.emailOptionText}>Email and Password</Text>
             </TouchableOpacity>
           )}
 
@@ -206,7 +229,7 @@ export default function LoginScreen() {
               {/* Divider */}
               <View style={styles.dividerContainer}>
                 <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>{t('login.orContinueWith')}</Text>
+                <Text style={styles.dividerText}>or continue with</Text>
                 <View style={styles.dividerLine} />
               </View>
 
@@ -218,7 +241,7 @@ export default function LoginScreen() {
                   activeOpacity={0.7}
                 >
                   {isGoogleLoading ? (
-                    <Text style={styles.googleButtonText}>{t('login.signingIn')}</Text>
+                    <Text style={styles.googleButtonText}>Signing in...</Text>
                   ) : (
                     <>
                       <Image
@@ -226,7 +249,7 @@ export default function LoginScreen() {
                         style={styles.googleIconImage}
                         resizeMode="contain"
                       />
-                      <Text style={styles.googleButtonText}>{t('login.signInWithGoogle')}</Text>
+                      <Text style={styles.googleButtonText}>Sign in with Google</Text>
                     </>
                   )}
                 </TouchableOpacity>
@@ -244,11 +267,11 @@ export default function LoginScreen() {
                   activeOpacity={0.7}
                 >
                   {isAppleLoading ? (
-                    <Text style={styles.googleButtonText}>{t('login.signingIn')}</Text>
+                    <Text style={styles.googleButtonText}>Signing in...</Text>
                   ) : (
                     <>
                       <Ionicons name="logo-apple" size={22} color={Colors.text} />
-                      <Text style={styles.googleButtonText}>{t('login.signInWithApple')}</Text>
+                      <Text style={styles.googleButtonText}>Sign in with Apple</Text>
                     </>
                   )}
                 </TouchableOpacity>
@@ -257,9 +280,9 @@ export default function LoginScreen() {
           )}
 
           <View style={styles.signupContainer}>
-            <Text style={styles.signupText}>{t('login.noAccount')}</Text>
+            <Text style={styles.signupText}>{"Don't have an account? "}</Text>
             <TouchableOpacity onPress={() => router.push('/(auth)/register' as any)}>
-              <Text style={styles.signupLink}>{t('login.signUp')}</Text>
+              <Text style={styles.signupLink}>Sign Up</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -268,12 +291,13 @@ export default function LoginScreen() {
   );
 }
 
-const useStyles = makeStyles(({ Colors, Shadows }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.surface,
   },
   scrollContent: {
+    ...authColumn,
     flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: Spacing.xl,
@@ -285,24 +309,16 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     flex: 1,
     backgroundColor: 'transparent',
   },
+  // Sized inline from the live window — see LoginScreen.
   waveOuter: {
     position: 'absolute',
-    bottom: -SCREEN_HEIGHT * 0.29,
-    left: -SCREEN_WIDTH * 0.25,
-    width: SCREEN_WIDTH * 1.5,
-    height: SCREEN_HEIGHT * 0.42,
-    borderRadius: SCREEN_WIDTH * 0.75,
     backgroundColor: 'rgba(21,159,143,0.18)',
     overflow: 'hidden',
     justifyContent: 'flex-end',
     alignItems: 'center',
   },
   waveInner: {
-    width: SCREEN_WIDTH * 1.3,
-    height: SCREEN_HEIGHT * 0.36,
-    borderRadius: SCREEN_WIDTH * 0.65,
     backgroundColor: 'rgba(21,159,143,0.32)',
-    marginBottom: -SCREEN_HEIGHT * 0.02,
   },
   cross: {
     position: 'absolute',

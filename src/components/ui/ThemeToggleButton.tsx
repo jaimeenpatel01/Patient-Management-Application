@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { Animated, Easing, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useTranslation } from 'react-i18next';
 
 import { Spacing, makeStyles, useTheme } from '@/constants/theme';
 
@@ -25,7 +24,6 @@ const ICON_SIZE = 22;
 export function ThemeToggleButton() {
   const { Colors, isDark, styles } = useStyles();
   const { setMode } = useTheme();
-  const { t } = useTranslation();
 
   // Seeded from the current theme so the first frame is already settled —
   // mounting must not look like a toggle that just happened.
@@ -53,7 +51,7 @@ export function ThemeToggleButton() {
       style={styles.trigger}
       accessibilityRole="switch"
       accessibilityState={{ checked: isDark }}
-      accessibilityLabel={t(isDark ? 'appearance.switchToLight' : 'appearance.switchToDark')}
+      accessibilityLabel={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
     >
       <Animated.View style={{ transform: [{ rotate }] }}>
         <Ionicons

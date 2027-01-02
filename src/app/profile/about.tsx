@@ -8,16 +8,15 @@ import {
   Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
-import { APP_VERSION } from '@/constants/options';
+import { formColumn } from '@/lib/responsive';
+import { getVersionLabel } from '@/lib/buildInfo';
 
 const PRIVACY_URL = 'https://jaimeenpatel01.github.io/Patient-Management-Application/privacy/';
 const TERMS_URL = 'https://jaimeenpatel01.github.io/Patient-Management-Application/terms/';
 
 export default function AboutScreen() {
   const { Colors, Shadows, styles } = useStyles();
-  const router = useRouter();
   
   return (
     <View style={{ flex: 1, backgroundColor: Colors.background }}>
@@ -38,7 +37,7 @@ export default function AboutScreen() {
           <Text style={styles.appName}>PhysioDesk</Text>
           <Text style={styles.appTagline}>Physio Clinic Management</Text>
           <View style={styles.versionBadge}>
-            <Text style={styles.versionText}>Version {APP_VERSION}</Text>
+            <Text style={styles.versionText}>Version {getVersionLabel()}</Text>
           </View>
         </View>
 
@@ -101,6 +100,7 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     backgroundColor: Colors.background,
   },
   content: {
+    ...formColumn,
     padding: Spacing.base,
     paddingBottom: Spacing['3xl'],
   },

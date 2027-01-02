@@ -7,9 +7,10 @@
 
 import * as paymentService from '@/services/paymentService';
 import type { PaymentWithPatient, RevenueStats, CreatePaymentInput } from '@/services/paymentService';
-import type { Payment, PaymentStatus, Patient } from '@/types';
+import type { Payment, Patient } from '@/types';
 import { getIsOnline, getUserId } from '@/lib/networkState';
 import * as offlineCache from '@/lib/offlineCache';
+import { currentMonthKey, summarisePayments } from '@/lib/paymentTotals';
 import * as syncQueue from '@/lib/syncQueue';
 import * as Crypto from 'expo-crypto';
 
@@ -134,25 +135,9 @@ export async function getRevenueStatistics(): Promise<{
     };
   }
 
-  const now = new Date();
-  const currentMonth = now.getMonth();
-  const currentYear = now.getFullYear();
-
-  const stats: RevenueStats = { totalPaid: 0, totalPending: 0, thisMonthPaid: 0 };
-
-  for (const payment of cached) {
-    if (payment.status === 'paid') {
-      stats.totalPaid += payment.amount;
-      if (payment.payment_date) {
-        const d = new Date(payment.payment_date);
-        if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
-          stats.thisMonthPaid += payment.amount;
-        }
-      }
-    } else if (payment.status === 'pending' || payment.status === 'partially_paid') {
-      stats.totalPending += payment.amount;
-    }
-  }
+  // Mirrors `revenue_statistics` in migration 020 exactly, so the totals do
+  // not move when the doctor loses signal.
+  const stats: RevenueStats = summarisePayments(cached, currentMonthKey());
 
   return { data: stats, error: null };
 }
@@ -225,38 +210,6 @@ export async function createPayment(
   return { data: strip(optimistic), error: null };
 }
 
-// ─── updatePaymentStatus ──────────────────────────────────────────────────────
-
-export async function updatePaymentStatus(
-  id: string,
-  status: PaymentStatus,
-): Promise<{ data: Payment | null; error: string | null }> {
-  if (getIsOnline()) {
-    try {
-      const result = await paymentService.updatePaymentStatus(id, status);
-      if (!result.error && result.data) {
-        await offlineCache.setRecord<Payment>(ENTITY, result.data);
-      }
-      return result;
-    } catch {
-      // Fall through
-    }
-  }
-
-  const existing = await offlineCache.getRecord<Payment>(ENTITY, id);
-  if (!existing) return { data: null, error: 'Offline — payment not cached' };
-
-  const updated: Payment = { ...existing, status, updated_at: new Date().toISOString() };
-  await offlineCache.setRecord<Payment>(ENTITY, updated);
-  await syncQueue.enqueue({
-    entity: ENTITY,
-    operation: 'update',
-    recordId: id,
-    payload: { status },
-  });
-
-  return { data: strip(updated), error: null };
-}
 
 // ─── updatePayment ────────────────────────────────────────────────────────────
 

@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, Alert, Platform, ActivityIndicator } from 'react-native';
+import { View, ActivityIndicator } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { createConsultation, updateConsultation } from '@/services/offline/medicalService.offline';
-import { Typography, Spacing, makeStyles } from '@/constants/theme';
+import { Spacing, makeStyles } from '@/constants/theme';
 import { Input } from '@/components/ui/Input';
 import { AppDateTimePicker } from '@/components/ui/DateTimePicker';
 import { Button } from '@/components/ui/Button';
@@ -12,6 +12,7 @@ import { SuccessModal } from '@/components/ui/SuccessModal';
 import { supabase } from '@/lib/supabase';
 import { useAlert } from '@/contexts/AlertContext';
 import { toLocalDateString } from '@/lib/formatters';
+import { formColumn } from '@/lib/responsive';
 
 export default function AddConsultationScreen() {
   const { Colors, styles } = useStyles();
@@ -139,8 +140,8 @@ export default function AddConsultationScreen() {
   );
 }
 
-const useStyles = makeStyles(({ Colors, Shadows }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
-  content: { padding: Spacing.base, paddingBottom: Spacing['4xl'] },
+  content: { ...formColumn, padding: Spacing.base, paddingBottom: Spacing['4xl'] },
   submitContainer: { marginTop: Spacing.xl },
 }));

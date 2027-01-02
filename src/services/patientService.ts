@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { getCurrentUser, supabase } from '@/lib/supabase';
 import type { Patient } from '@/types';
 
 // ─── Fetch all patients for the current doctor ────────────────
@@ -21,7 +21,7 @@ export async function getPatientsPage(
   page = 0,
   pageSize = 20,
 ): Promise<{ data: Patient[]; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: [], error: 'Not authenticated' };
 
   let query = supabase
@@ -64,28 +64,10 @@ export async function getPatients(status: PatientStatusFilter = 'active'): Promi
   return { data: all, error: null };
 }
 
-// ─── Search patients by name or phone ─────────────────────────
-
-export async function searchPatients(query: string): Promise<{ data: Patient[]; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { data: [], error: 'Not authenticated' };
-
-  const { data, error } = await supabase
-    .from('patients')
-    .select('*')
-    .eq('doctor_id', user.id)
-    .eq('is_active', true)
-    .or(`full_name.ilike.%${query}%,phone.ilike.%${query}%`)
-    .order('full_name', { ascending: true });
-
-  if (error) return { data: [], error: error.message };
-  return { data: (data as Patient[]) ?? [], error: null };
-}
-
 // ─── Get a single patient by ID ───────────────────────────────
 
 export async function getPatientById(id: string): Promise<{ data: Patient | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -104,7 +86,7 @@ export async function getPatientById(id: string): Promise<{ data: Patient | null
 export type CreatePatientInput = Omit<Patient, 'id' | 'doctor_id' | 'is_active' | 'created_at' | 'updated_at'>;
 
 export async function createPatient(input: CreatePatientInput): Promise<{ data: Patient | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -125,7 +107,7 @@ export async function createPatient(input: CreatePatientInput): Promise<{ data: 
 export type UpdatePatientInput = Partial<Omit<Patient, 'id' | 'doctor_id' | 'created_at' | 'updated_at'>>;
 
 export async function updatePatient(id: string, input: UpdatePatientInput): Promise<{ data: Patient | null; error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { data: null, error: 'Not authenticated' };
 
   const { data, error } = await supabase
@@ -140,15 +122,48 @@ export async function updatePatient(id: string, input: UpdatePatientInput): Prom
   return { data: data as Patient, error: null };
 }
 
-// ─── Soft-delete a patient (set is_active = false) ────────────
+// ─── Delete a patient and everything attached to it ───────────
 
+/**
+ * Permanently deletes a patient. Every child row — attendances, appointments
+ * and their series, consultations, diagnoses, treatments, payments and
+ * document metadata — is removed by the `ON DELETE CASCADE` foreign keys, so
+ * the single row delete is what wipes the record.
+ *
+ * Storage is the one thing the database can't reach: the files behind the
+ * `documents` rows live in the `medical_documents` bucket and have to be
+ * removed by hand, and they have to go *before* the cascade takes their paths
+ * away. A storage failure is not fatal — an orphaned private file the app can
+ * no longer reference must not leave the doctor stuck with a patient they
+ * asked to delete.
+ *
+ * This is a hard delete on purpose. `is_active` is the Active/Inactive toggle
+ * on the Patients tab, not a deleted flag.
+ */
 export async function deletePatient(id: string): Promise<{ error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { error: 'Not authenticated' };
 
+  // 1. Collect the storage paths while the document rows still exist.
+  const { data: docs } = await supabase
+    .from('documents')
+    .select('storage_path')
+    .eq('patient_id', id)
+    .eq('doctor_id', user.id);
+
+  const paths = ((docs as { storage_path: string | null }[] | null) ?? [])
+    .map((d) => d.storage_path)
+    .filter((path): path is string => !!path);
+
+  // 2. Remove the files. Best-effort: see the note above.
+  if (paths.length > 0) {
+    await supabase.storage.from('medical_documents').remove(paths);
+  }
+
+  // 3. Delete the patient; the cascades take the rest.
   const { error } = await supabase
     .from('patients')
-    .update({ is_active: false })
+    .delete()
     .eq('id', id)
     .eq('doctor_id', user.id);
 

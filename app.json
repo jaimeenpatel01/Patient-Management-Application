@@ -2,11 +2,20 @@
   "expo": {
     "name": "PhysioDesk",
     "slug": "doctor-management-app",
-    "version": "2.5.1",
+    "version": "2.5.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "doctor-management-app",
     "userInterfaceStyle": "automatic",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "enabled": true,
+      "url": "https://u.expo.dev/1e562783-706e-499c-bd98-77b8368e3668",
+      "checkAutomatically": "ON_ERROR_RECOVERY",
+      "fallbackToCacheTimeout": 0
+    },
     "ios": {
       "icon": "./assets/images/icon.png",
       "bundleIdentifier": "com.drketuphysio.doctor",

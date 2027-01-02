@@ -16,7 +16,7 @@ import { mockQueryResult, mockGetUser, supabase } from './__mocks__/supabase';
 
 jest.mock('@/lib/supabase', () => {
   const mock = require('./__mocks__/supabase');
-  return { supabase: mock.supabase };
+  return { supabase: mock.supabase, getCurrentUser: mock.getCurrentUser };
 });
 
 import {

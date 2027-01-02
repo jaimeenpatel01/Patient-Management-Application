@@ -334,11 +334,11 @@ export async function cancelAppointmentSeries(seriesId: string): Promise<{ error
 
 // ─── topUpSeriesIfNeeded ────────────────────────────────────────────────────────
 
-export async function topUpSeriesIfNeeded(): Promise<{ error: string | null }> {
-  if (!getIsOnline()) return { error: null };
+export async function topUpSeriesIfNeeded(): Promise<{ added: number; error: string | null }> {
+  if (!getIsOnline()) return { added: 0, error: null };
   try {
     return await appointmentService.topUpSeriesIfNeeded();
   } catch {
-    return { error: null };
+    return { added: 0, error: null };
   }
 }

@@ -6,7 +6,8 @@ import { useAlert } from '@/contexts/AlertContext';
 import { updateProfile } from '@/services/profileService';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
-import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
+import { Spacing, BorderRadius, makeStyles } from '@/constants/theme';
+import { formColumn } from '@/lib/responsive';
 
 export default function BillingInfoScreen() {
   const { Shadows, styles } = useStyles();
@@ -111,12 +112,13 @@ export default function BillingInfoScreen() {
   );
 }
 
-const useStyles = makeStyles(({ Colors, Shadows }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
   },
   content: {
+    ...formColumn,
     padding: Spacing.base,
     paddingBottom: Spacing['3xl'],
   },

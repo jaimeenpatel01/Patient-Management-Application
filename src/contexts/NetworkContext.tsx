@@ -5,22 +5,24 @@
  * On offline→online transition it runs the sync engine.
  * Also warms the cache on first launch (while online).
  *
- * Exposes: isOnline, pendingSyncCount, isSyncing, lastSyncedAt
+ * Despite the name this exposes no React context. Connectivity and the current
+ * user id live in the module-level `networkState` singleton, which is what the
+ * plain services and every `.offline` module actually read — a context would be
+ * a second copy of the same two values. It previously published `isOnline`,
+ * `pendingSyncCount`, `isSyncing` and `lastSyncedAt`, none of which any screen
+ * ever rendered; tracking them meant an AsyncStorage read on mount plus a
+ * re-render of the whole app subtree on every connectivity change and every
+ * sync, for nobody. When a screen does need to show sync state, it gets its own
+ * context rather than reviving this one — `ConnectionStatusContext`, which the
+ * offline strip subscribes to and nothing else does.
  */
 
-import React, {
-  createContext,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import React, { useEffect, useRef } from 'react';
 import NetInfo from '@react-native-community/netinfo';
 
-import { setIsOnline } from '@/lib/networkState';
-import { setUserId } from '@/lib/networkState';
-import { getCount } from '@/lib/syncQueue';
+import { setIsOnline, setIsSyncing, setPendingCount, setUserId } from '@/lib/networkState';
 import { processQueue } from '@/lib/syncEngine';
+import * as syncQueue from '@/lib/syncQueue';
 import * as offlineCache from '@/lib/offlineCache';
 
 // ─── Cache warming ─────────────────────────────────────────────────────────────
@@ -52,22 +54,6 @@ async function warmCache(): Promise<void> {
   }
 }
 
-// ─── Context shape ─────────────────────────────────────────────────────────────
-
-export interface NetworkContextValue {
-  isOnline: boolean;
-  pendingSyncCount: number;
-  isSyncing: boolean;
-  lastSyncedAt: Date | null;
-}
-
-export const NetworkContext = createContext<NetworkContextValue>({
-  isOnline: true,
-  pendingSyncCount: 0,
-  isSyncing: false,
-  lastSyncedAt: null,
-});
-
 // ─── Provider ──────────────────────────────────────────────────────────────────
 
 interface NetworkProviderProps {
@@ -77,11 +63,6 @@ interface NetworkProviderProps {
 }
 
 export function NetworkProvider({ children, userId }: NetworkProviderProps) {
-  const [isOnline, setIsOnlineState] = useState(true);
-  const [pendingSyncCount, setPendingSyncCount] = useState(0);
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
-
   const wasOnline = useRef(true);
   const cacheWarmed = useRef(false);
 
@@ -90,35 +71,36 @@ export function NetworkProvider({ children, userId }: NetworkProviderProps) {
     setUserId(userId ?? null);
   }, [userId]);
 
-  const refreshPendingCount = useCallback(async () => {
-    const count = await getCount();
-    setPendingSyncCount(count);
-  }, []);
-
-  const runSync = useCallback(async () => {
-    setIsSyncing(true);
-    try {
-      await processQueue();
-      setLastSyncedAt(new Date());
-      await refreshPendingCount();
-    } finally {
-      setIsSyncing(false);
-    }
-  }, [refreshPendingCount]);
-
   useEffect(() => {
-    // Read initial pending count
-    refreshPendingCount();
-
     const unsubscribe = NetInfo.addEventListener((state) => {
       const online = !!(state.isConnected && state.isInternetReachable !== false);
 
-      setIsOnlineState(online);
       setIsOnline(online); // module-level singleton
 
       if (online && !wasOnline.current) {
-        // Just came back online — trigger sync
-        runSync();
+        // Just came back online — trigger sync. Nothing awaits this, so the
+        // catch is what keeps a replay failure from surfacing as an unhandled
+        // rejection; processQueue already tallies per-entry failures itself.
+        //
+        // The queue length and the in-flight flag are published so the offline
+        // strip can say "Syncing 3 changes" and then "all changes saved" —
+        // that confirmation is the only moment a doctor learns the work they
+        // did offline survived. The count is read before the replay starts,
+        // because processQueue() empties the queue as it goes.
+        syncQueue
+          .getAll()
+          .then((entries) => {
+            setPendingCount(entries.length);
+            setIsSyncing(true);
+            return processQueue();
+          })
+          .catch(() => {})
+          .then(() => {
+            // Count first: the strip keeps the number it was given when the
+            // replay started, and clearing the flag is what ends it.
+            setPendingCount(0);
+            setIsSyncing(false);
+          });
       }
 
       if (online && !cacheWarmed.current) {
@@ -130,13 +112,7 @@ export function NetworkProvider({ children, userId }: NetworkProviderProps) {
     });
 
     return unsubscribe;
-  }, [runSync, refreshPendingCount]);
+  }, []);
 
-  return (
-    <NetworkContext.Provider
-      value={{ isOnline, pendingSyncCount, isSyncing, lastSyncedAt }}
-    >
-      {children}
-    </NetworkContext.Provider>
-  );
+  return <>{children}</>;
 }

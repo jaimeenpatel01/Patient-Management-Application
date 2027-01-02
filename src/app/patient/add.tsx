@@ -18,6 +18,7 @@ import { Stack, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
+import { formColumn } from '@/lib/responsive';
 
 /**
  * One question per step. `fields` is what the step is allowed to complain
@@ -213,7 +214,7 @@ export default function AddPatientScreen() {
 
 const useStyles = makeStyles(({ Colors }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
-  content: { padding: Spacing.base, paddingBottom: Spacing.xl },
+  content: { ...formColumn, padding: Spacing.base, paddingBottom: Spacing.xl },
   errorText: {
     color: Colors.error,
     fontSize: Typography.xs,
