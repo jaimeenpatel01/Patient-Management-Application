@@ -3,8 +3,7 @@ import { Modal, View, Text, Linking, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { Button } from '@/components/ui/Button';
-
-const ANDROID_PACKAGE = 'com.drketuphysio.doctor';
+import { storeListing } from '@/lib/storeLink';
 
 interface UpdateRequiredModalProps {
   visible: boolean;
@@ -26,12 +25,12 @@ export function UpdateRequiredModal({
 }: UpdateRequiredModalProps) {
   const { Colors, styles } = useStyles();
   const handleUpdate = () => {
-    const url =
-      Platform.OS === 'android'
-        ? `market://details?id=${ANDROID_PACKAGE}`
-        : `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}`;
-    Linking.openURL(url).catch(() => {
-      Linking.openURL(`https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}`);
+    // Try the native store scheme first, fall back to https. The fallback is
+    // not decoration: `openURL` rejects when no app has registered the scheme,
+    // which is every simulator and any Android device without Play Store.
+    const { appUrl, webUrl } = storeListing(Platform.OS);
+    Linking.openURL(appUrl).catch(() => {
+      Linking.openURL(webUrl).catch(() => {});
     });
   };
 
