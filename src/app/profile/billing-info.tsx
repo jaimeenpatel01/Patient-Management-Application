@@ -7,6 +7,7 @@ import { updateProfile } from '@/services/profileService';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Spacing, BorderRadius, makeStyles } from '@/constants/theme';
+import { formColumn } from '@/lib/responsive';
 
 export default function BillingInfoScreen() {
   const { Shadows, styles } = useStyles();
@@ -117,6 +118,7 @@ const useStyles = makeStyles(({ Colors }) => ({
     backgroundColor: Colors.background,
   },
   content: {
+    ...formColumn,
     padding: Spacing.base,
     paddingBottom: Spacing['3xl'],
   },

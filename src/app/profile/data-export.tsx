@@ -11,6 +11,7 @@ import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme
 import { useAlert } from '@/contexts/AlertContext';
 import { dataExportFileName, type ExportDataset } from '@/lib/exportFileName';
 import { sharePdf } from '@/lib/pdfExport';
+import { formColumn } from '@/lib/responsive';
 
 // PostgREST caps any single response at `db-max-rows` (1000 by default) and
 // says nothing about it, so the old 5000 page size simply returned 1000 rows
@@ -336,6 +337,7 @@ const useStyles = makeStyles(({ Colors }) => ({
     backgroundColor: Colors.background,
   },
   content: {
+    ...formColumn,
     padding: Spacing.base,
     paddingBottom: Spacing['3xl'],
   },

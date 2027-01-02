@@ -13,6 +13,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useAlert } from '@/contexts/AlertContext';
 import { getDoctorDisplayName } from '@/lib/formatters';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
+import { contentColumn } from '@/lib/responsive';
 
 export default function ProfileScreen() {
   const { Colors, Shadows, styles } = useStyles();
@@ -250,6 +251,7 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     backgroundColor: Colors.background,
   },
   content: {
+    ...contentColumn,
     padding: Spacing.base,
     paddingBottom: Spacing['3xl'],
     paddingTop: Spacing.md,

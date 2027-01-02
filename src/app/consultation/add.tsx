@@ -12,6 +12,7 @@ import { SuccessModal } from '@/components/ui/SuccessModal';
 import { supabase } from '@/lib/supabase';
 import { useAlert } from '@/contexts/AlertContext';
 import { toLocalDateString } from '@/lib/formatters';
+import { formColumn } from '@/lib/responsive';
 
 export default function AddConsultationScreen() {
   const { Colors, styles } = useStyles();
@@ -141,6 +142,6 @@ export default function AddConsultationScreen() {
 
 const useStyles = makeStyles(({ Colors }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
-  content: { padding: Spacing.base, paddingBottom: Spacing['4xl'] },
+  content: { ...formColumn, padding: Spacing.base, paddingBottom: Spacing['4xl'] },
   submitContainer: { marginTop: Spacing.xl },
 }));

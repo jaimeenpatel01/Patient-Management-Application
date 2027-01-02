@@ -13,6 +13,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
+import { authColumn } from '@/lib/responsive';
 
 const OTP_LENGTH = 6;
 const RESEND_COOLDOWN = 60; // seconds
@@ -286,6 +287,7 @@ const useStyles = makeStyles(({ Colors }) => ({
     backgroundColor: Colors.background,
   },
   scrollContent: {
+    ...authColumn,
     flexGrow: 1,
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing['4xl'],

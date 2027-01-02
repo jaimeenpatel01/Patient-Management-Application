@@ -14,6 +14,7 @@ import { SuccessModal } from '@/components/ui/SuccessModal';
 import { DOCUMENT_CATEGORIES } from '@/constants/options';
 import type { DocumentCategory } from '@/types';
 import { useAlert } from '@/contexts/AlertContext';
+import { formColumn } from '@/lib/responsive';
 
 
 export default function AddDocumentScreen() {
@@ -204,7 +205,7 @@ export default function AddDocumentScreen() {
 
 const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
-  content: { padding: Spacing.base, paddingBottom: Spacing['4xl'] },
+  content: { ...formColumn, padding: Spacing.base, paddingBottom: Spacing['4xl'] },
   sectionTitle: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.text, marginBottom: Spacing.base },
   fieldLabel: { fontSize: Typography.sm, fontWeight: Typography.medium, color: Colors.text, marginBottom: Spacing.sm },
   uploadOptions: { flexDirection: 'row', gap: Spacing.md },

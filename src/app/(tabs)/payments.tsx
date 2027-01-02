@@ -2,7 +2,6 @@ import React, { useState, useCallback, useRef, useEffect, memo, useMemo } from '
 import { View, Text, SectionList, TouchableOpacity, RefreshControl, ScrollView } from 'react-native';
 import { useRouter, useFocusEffect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import { useAlert } from '@/contexts/AlertContext';
 import { useAuth } from '@/hooks/useAuth';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
@@ -15,6 +14,9 @@ import { collectedAmount } from '@/lib/paymentTotals';
 import { generateInvoiceHtml, getInvoiceNumber } from '@/lib/invoiceTemplate';
 import { invoiceFileName } from '@/lib/exportFileName';
 import { sharePdf } from '@/lib/pdfExport';
+import { contentColumn } from '@/lib/responsive';
+import { useLayout } from '@/hooks/useLayout';
+import { FilterDatePicker } from '@/components/ui/FilterDatePicker';
 
 const PAGE_SIZE = 20;
 
@@ -77,6 +79,8 @@ const PaymentItem = memo(function PaymentItem({ item, onMenuPress, isFirst, isLa
 export default function PaymentsScreen() {
   const { Colors, Shadows, styles } = useStyles();
   const { overlayHeight } = useTabBarMetrics();
+  // Keeps the FAB on the corner of the content column on a wide screen.
+  const { gutter } = useLayout();
   const router = useRouter();
   const { showAlert } = useAlert();
   const { profile } = useAuth();
@@ -181,12 +185,9 @@ export default function PaymentsScreen() {
     applyFilter(status, filterDate);
   };
 
-  const handleDateChange = (event: any, selectedDate?: Date) => {
-    setShowDatePicker(false);
-    if (event.type === 'set' && selectedDate) {
-      setFilterDate(selectedDate);
-      applyFilter(filterStatus, selectedDate);
-    }
+  const handleDateSelect = (selectedDate: Date) => {
+    setFilterDate(selectedDate);
+    applyFilter(filterStatus, selectedDate);
   };
 
   const clearDateFilter = () => {
@@ -322,14 +323,12 @@ export default function PaymentsScreen() {
         }} 
       />
 
-      {showDatePicker && (
-        <DateTimePicker
-          value={filterDate || new Date()}
-          mode="date"
-          display="default"
-          onChange={handleDateChange}
-        />
-      )}
+      <FilterDatePicker
+        visible={showDatePicker}
+        value={filterDate}
+        onSelect={handleDateSelect}
+        onClose={() => setShowDatePicker(false)}
+      />
 
       <SectionList
         sections={sections}
@@ -405,7 +404,7 @@ export default function PaymentsScreen() {
       />
 
       <TouchableOpacity 
-        style={[styles.fab, { bottom: overlayHeight }]}
+        style={[styles.fab, { bottom: overlayHeight, right: gutter + Spacing.lg }]}
         onPress={() => router.push('/payment/add' as any)}
       >
         <Ionicons name="add" size={30} color={Colors.textInverse} />
@@ -416,7 +415,7 @@ export default function PaymentsScreen() {
 
 const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
-  listContent: { padding: Spacing.base, paddingBottom: Spacing['6xl'], paddingTop: Spacing.md },
+  listContent: { ...contentColumn, padding: Spacing.base, paddingBottom: Spacing['6xl'], paddingTop: Spacing.md },
   
   dashboardContainer: { marginBottom: Spacing.md },
 

@@ -15,6 +15,7 @@ import { uploadAvatar, updateProfile, removeAvatar } from '@/services/profileSer
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
+import { formColumn } from '@/lib/responsive';
 
 export default function PersonalInfoScreen() {
   const { Colors, Shadows, styles } = useStyles();
@@ -215,6 +216,7 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     backgroundColor: Colors.background,
   },
   content: {
+    ...formColumn,
     padding: Spacing.base,
     paddingBottom: Spacing['3xl'],
   },

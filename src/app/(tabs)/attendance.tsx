@@ -2,7 +2,6 @@ import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { View, Text, SectionList, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
 import { useRouter, useFocusEffect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useAlert } from '@/contexts/AlertContext';
@@ -14,6 +13,9 @@ import { ActionMenu } from '@/components/ui/ActionMenu';
 import { formatDayHeading, formatTimeParts, getInitials, groupItemsByDate, toLocalDateString } from '@/lib/formatters';
 import { attendanceEventFileName } from '@/lib/exportFileName';
 import type { Attendance } from '@/types';
+import { contentColumn } from '@/lib/responsive';
+import { useLayout } from '@/hooks/useLayout';
+import { FilterDatePicker } from '@/components/ui/FilterDatePicker';
 
 type AttendanceSection = { title: string; date: string; data: Attendance[] };
 
@@ -82,6 +84,8 @@ async function shareAttendanceAsCalendarEvent(attendance: Attendance): Promise<v
 export default function AttendanceScreen() {
   const { Colors, Shadows, styles } = useStyles();
   const { overlayHeight } = useTabBarMetrics();
+  // Keeps the FAB on the corner of the content column on a wide screen.
+  const { gutter } = useLayout();
   const router = useRouter();
   const { showAlert } = useAlert();
   
@@ -153,12 +157,9 @@ export default function AttendanceScreen() {
     }
   };
 
-  const handleDateChange = (event: any, selectedDate?: Date) => {
-    setShowDatePicker(false);
-    if (event.type === 'set' && selectedDate) {
-      setFilterDate(selectedDate);
-      setIsLoading(true);
-    }
+  const handleDateSelect = (selectedDate: Date) => {
+    setFilterDate(selectedDate);
+    setIsLoading(true);
   };
 
   const clearDateFilter = () => {
@@ -302,14 +303,12 @@ export default function AttendanceScreen() {
         }} 
       />
 
-      {showDatePicker && (
-        <DateTimePicker
-          value={filterDate || new Date()}
-          mode="date"
-          display="default"
-          onChange={handleDateChange}
-        />
-      )}
+      <FilterDatePicker
+        visible={showDatePicker}
+        value={filterDate}
+        onSelect={handleDateSelect}
+        onClose={() => setShowDatePicker(false)}
+      />
 
       <SectionList
         sections={sections}
@@ -376,7 +375,7 @@ export default function AttendanceScreen() {
         ]}
       />
 
-      <TouchableOpacity style={[styles.fab, { bottom: overlayHeight }]} onPress={() => router.push('/attendance/add' as any)} activeOpacity={0.8}>
+      <TouchableOpacity style={[styles.fab, { bottom: overlayHeight, right: gutter + Spacing.lg }]} onPress={() => router.push('/attendance/add' as any)} activeOpacity={0.8}>
         <Ionicons name="add" size={28} color={Colors.textInverse} />
       </TouchableOpacity>
     </View>
@@ -386,7 +385,7 @@ export default function AttendanceScreen() {
 const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
   centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.background },
-  listContent: { paddingHorizontal: Spacing.base, paddingTop: Spacing.sm, paddingBottom: Spacing['6xl'] },
+  listContent: { ...contentColumn, paddingHorizontal: Spacing.base, paddingTop: Spacing.sm, paddingBottom: Spacing['6xl'] },
   
   activeFilterContainer: {
     marginTop: Spacing.sm,

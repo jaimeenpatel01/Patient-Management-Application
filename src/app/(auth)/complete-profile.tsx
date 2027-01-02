@@ -17,6 +17,7 @@ import { useAlert } from '@/contexts/AlertContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useAuth } from '@/hooks/useAuth';
 import { updateProfile, uploadAvatar } from '@/services/profileService';
+import { authColumn } from '@/lib/responsive';
 
 export default function CompleteProfileScreen() {
   const { Colors, Shadows, styles } = useStyles();
@@ -233,6 +234,7 @@ const useStyles = makeStyles(({ Colors }) => ({
     backgroundColor: Colors.background,
   },
   scrollContent: {
+    ...authColumn,
     flexGrow: 1,
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing['3xl'],

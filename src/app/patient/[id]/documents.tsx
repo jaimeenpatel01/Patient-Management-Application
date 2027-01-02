@@ -10,6 +10,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import type { Document } from '@/types';
 import { useAlert } from '@/contexts/AlertContext';
+import { contentColumn } from '@/lib/responsive';
+import { useLayout } from '@/hooks/useLayout';
 
 const CATEGORY_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   xray: 'body-outline',
@@ -32,6 +34,8 @@ function formatBytes(bytes: number | null): string {
 
 export default function PatientDocumentsScreen() {
   const { Colors, styles } = useStyles();
+  // Keeps the FAB on the corner of the content column on a wide screen.
+  const { gutter } = useLayout();
   const { id: patientId } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { showAlert } = useAlert();
@@ -155,7 +159,7 @@ export default function PatientDocumentsScreen() {
           ]}
         />
 
-        <TouchableOpacity style={styles.fab} onPress={() => router.push(`/patient/${patientId}/add-document` as any)} activeOpacity={0.8}>
+        <TouchableOpacity style={[styles.fab, { right: gutter + Spacing.lg }]} onPress={() => router.push(`/patient/${patientId}/add-document` as any)} activeOpacity={0.8}>
           <Ionicons name="cloud-upload" size={24} color={Colors.textInverse} />
         </TouchableOpacity>
       </View>
@@ -166,7 +170,7 @@ export default function PatientDocumentsScreen() {
 const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.background },
-  listContent: { padding: Spacing.base, paddingBottom: Spacing['6xl'] },
+  listContent: { ...contentColumn, padding: Spacing.base, paddingBottom: Spacing['6xl'] },
   card: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.surface,
     borderRadius: BorderRadius.lg, marginBottom: Spacing.sm, ...Shadows.sm,

@@ -21,6 +21,8 @@ import { useToast } from '@/contexts/ToastContext';
 import { getReadableError } from '@/lib/errorMessages';
 import { getInitials } from '@/lib/formatters';
 import type { Patient } from '@/types';
+import { contentColumn } from '@/lib/responsive';
+import { useLayout } from '@/hooks/useLayout';
 
 // Lets the toggle's thumb animation finish before the row leaves the current tab.
 const STATUS_CHANGE_DELAY_MS = 250;
@@ -28,6 +30,8 @@ const STATUS_CHANGE_DELAY_MS = 250;
 export default function PatientsScreen() {
   const { Colors, Shadows, styles } = useStyles();
   const { overlayHeight } = useTabBarMetrics();
+  // Keeps the FAB on the corner of the content column on a wide screen.
+  const { gutter } = useLayout();
   const router = useRouter();
   const { showToast } = useToast();
   const [patients, setPatients] = useState<Patient[]>([]);
@@ -201,7 +205,7 @@ export default function PatientsScreen() {
 
       {/* Floating Action Button */}
       <TouchableOpacity
-        style={[styles.fab, { bottom: overlayHeight }]}
+        style={[styles.fab, { bottom: overlayHeight, right: gutter + Spacing.lg }]}
         onPress={() => router.push('/patient/add' as any)}
         activeOpacity={0.8}
       >
@@ -223,6 +227,7 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     backgroundColor: Colors.background,
   },
   headerContainer: {
+    ...contentColumn,
     paddingHorizontal: Spacing.base,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.sm,
@@ -235,6 +240,7 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
   },
 
   errorBanner: {
+    ...contentColumn,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.errorLight,
@@ -248,6 +254,7 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     flex: 1,
   },
   countContainer: {
+    ...contentColumn,
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm,
   },
@@ -257,6 +264,7 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     fontWeight: Typography.medium,
   },
   listContent: {
+    ...contentColumn,
     paddingHorizontal: Spacing.base,
     paddingBottom: Spacing['6xl'],
   },

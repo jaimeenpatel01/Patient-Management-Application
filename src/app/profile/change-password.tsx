@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Ionicons } from '@expo/vector-icons';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
+import { formColumn } from '@/lib/responsive';
 
 export default function ChangePasswordScreen() {
   const { Colors, Shadows, styles } = useStyles();
@@ -103,6 +104,7 @@ const useStyles = makeStyles(({ Colors }) => ({
     backgroundColor: Colors.background,
   },
   content: {
+    ...formColumn,
     padding: Spacing.base,
     paddingBottom: Spacing['3xl'],
   },

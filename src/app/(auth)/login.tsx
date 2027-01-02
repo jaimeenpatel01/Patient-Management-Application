@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import {
   View,
+  useWindowDimensions,
   Text,
   TouchableOpacity,
   Image,
-  Dimensions,
   Platform,
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
@@ -15,8 +15,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
-
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+import { authColumn } from '@/lib/responsive';
 
 const GOOGLE_SIGN_IN_ENABLED = true;
 // App Store guideline 4.8: Sign in with Apple only where Apple's own native
@@ -35,6 +34,10 @@ function CrossMark({ style }: { style?: object }) {
 }
 
 export default function LoginScreen() {
+  // Read live, not once at module load: an Android tablet can resize the app
+  // (split-screen, foldable), and a decoration sized for the launch window
+  // stays that size for the rest of the process.
+  const { width: winW, height: winH } = useWindowDimensions();
   const { Colors, styles } = useStyles();
   const { signIn, signInWithGoogle, signInWithApple } = useAuth();
   const { showToast } = useToast();
@@ -102,17 +105,39 @@ export default function LoginScreen() {
       {/* ── Background decoration ── */}
 
       {/* Bottom teal wave blob — outer ring */}
-      <View style={styles.waveOuter} pointerEvents="none">
-        <View style={styles.waveInner} />
+      <View
+        style={[
+          styles.waveOuter,
+          {
+            bottom: -winH * 0.29,
+            left: -winW * 0.25,
+            width: winW * 1.5,
+            height: winH * 0.42,
+            borderRadius: winW * 0.75,
+          },
+        ]}
+        pointerEvents="none"
+      >
+        <View
+          style={[
+            styles.waveInner,
+            {
+              width: winW * 1.3,
+              height: winH * 0.36,
+              borderRadius: winW * 0.65,
+              marginBottom: -winH * 0.02,
+            },
+          ]}
+        />
       </View>
 
       {/* Scattered "+" cross marks */}
-      <CrossMark style={{ top: SCREEN_HEIGHT * 0.08,  left: SCREEN_WIDTH * 0.08 }} />
-      <CrossMark style={{ top: SCREEN_HEIGHT * 0.14,  right: SCREEN_WIDTH * 0.1 }} />
-      <CrossMark style={{ top: SCREEN_HEIGHT * 0.55,  left: SCREEN_WIDTH * 0.06 }} />
-      <CrossMark style={{ top: SCREEN_HEIGHT * 0.62,  right: SCREEN_WIDTH * 0.07 }} />
-      <CrossMark style={{ bottom: SCREEN_HEIGHT * 0.22, left: SCREEN_WIDTH * 0.14 }} />
-      <CrossMark style={{ bottom: SCREEN_HEIGHT * 0.18, right: SCREEN_WIDTH * 0.12 }} />
+      <CrossMark style={{ top: winH * 0.08, left: winW * 0.08 }} />
+      <CrossMark style={{ top: winH * 0.14, right: winW * 0.1 }} />
+      <CrossMark style={{ top: winH * 0.55, left: winW * 0.06 }} />
+      <CrossMark style={{ top: winH * 0.62, right: winW * 0.07 }} />
+      <CrossMark style={{ bottom: winH * 0.22, left: winW * 0.14 }} />
+      <CrossMark style={{ bottom: winH * 0.18, right: winW * 0.12 }} />
 
       {/* ── Scrollable content ── */}
       <KeyboardAwareScrollView
@@ -272,6 +297,7 @@ const useStyles = makeStyles(({ Colors }) => ({
     backgroundColor: Colors.surface,
   },
   scrollContent: {
+    ...authColumn,
     flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: Spacing.xl,
@@ -283,24 +309,16 @@ const useStyles = makeStyles(({ Colors }) => ({
     flex: 1,
     backgroundColor: 'transparent',
   },
+  // Sized inline from the live window — see LoginScreen.
   waveOuter: {
     position: 'absolute',
-    bottom: -SCREEN_HEIGHT * 0.29,
-    left: -SCREEN_WIDTH * 0.25,
-    width: SCREEN_WIDTH * 1.5,
-    height: SCREEN_HEIGHT * 0.42,
-    borderRadius: SCREEN_WIDTH * 0.75,
     backgroundColor: 'rgba(21,159,143,0.18)',
     overflow: 'hidden',
     justifyContent: 'flex-end',
     alignItems: 'center',
   },
   waveInner: {
-    width: SCREEN_WIDTH * 1.3,
-    height: SCREEN_HEIGHT * 0.36,
-    borderRadius: SCREEN_WIDTH * 0.65,
     backgroundColor: 'rgba(21,159,143,0.32)',
-    marginBottom: -SCREEN_HEIGHT * 0.02,
   },
   cross: {
     position: 'absolute',

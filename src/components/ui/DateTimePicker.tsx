@@ -4,6 +4,8 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { formatShortDate, formatTime12Hour } from '@/lib/formatters';
+import { useLayout } from '@/hooks/useLayout';
+import { FORM_MAX_WIDTH } from '@/lib/responsive';
 
 interface CustomDateTimePickerProps {
   label?: string;
@@ -24,6 +26,7 @@ export function AppDateTimePicker({
   compact = false,
 }: CustomDateTimePickerProps) {
   const { Colors, isDark, styles } = useStyles();
+  const { isTablet } = useLayout();
   const [show, setShow] = useState(false);
 
   // Convert string to Date
@@ -111,12 +114,14 @@ export function AppDateTimePicker({
       {/* iOS typically needs a modal + done button for the spinner */}
       {Platform.OS === 'ios' && (
         <Modal visible={show} animationType="slide" transparent={true}>
-          <View style={styles.modalOverlay}>
-            <View style={styles.pickerContainer}>
-              {/* Drag handle */}
-              <View style={styles.dragHandleContainer}>
-                <View style={styles.dragHandle} />
-              </View>
+          <View style={[styles.modalOverlay, isTablet ? styles.modalOverlayCentered : null]}>
+            <View style={[styles.pickerContainer, isTablet ? styles.pickerDialog : null]}>
+              {/* Drag handle — a centred dialog isn't dragged, so only the sheet gets one. */}
+              {isTablet ? null : (
+                <View style={styles.dragHandleContainer}>
+                  <View style={styles.dragHandle} />
+                </View>
+              )}
 
               <View style={styles.pickerHeader}>
                 <Text style={styles.pickerTitle}>
@@ -132,6 +137,7 @@ export function AppDateTimePicker({
                 display="spinner"
                 themeVariant={isDark ? 'dark' : 'light'}
                 textColor={Colors.text}
+                accentColor={Colors.primary}
                 onChange={handleChange}
                 style={styles.iosPicker}
               />
@@ -205,11 +211,25 @@ const useStyles = makeStyles(({ Colors }) => ({
     justifyContent: 'flex-end',
     backgroundColor: Colors.overlayLight,
   },
+  modalOverlayCentered: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Spacing.xl,
+  },
   pickerContainer: {
+    width: '100%',
     backgroundColor: Colors.surface,
     paddingBottom: Spacing.xl,
     borderTopLeftRadius: BorderRadius['2xl'],
     borderTopRightRadius: BorderRadius['2xl'],
+  },
+  pickerDialog: {
+    maxWidth: FORM_MAX_WIDTH,
+    alignSelf: 'center',
+    paddingTop: Spacing.xs,
+    paddingBottom: Spacing.md,
+    borderRadius: BorderRadius['2xl'],
+    overflow: 'hidden',
   },
   dragHandleContainer: {
     alignItems: 'center',

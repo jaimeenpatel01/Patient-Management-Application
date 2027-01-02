@@ -6,6 +6,7 @@ import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme
 import { LoadingScreen } from '@/components/ui/LoadingScreen';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { getInitials } from '@/lib/formatters';
+import { contentColumn } from '@/lib/responsive';
 import {
   getRevenueTrend,
   getPatientRetentionStats,
@@ -238,6 +239,7 @@ const useStyles = makeStyles(({ Colors }) => ({
     backgroundColor: Colors.background,
   },
   content: {
+    ...contentColumn,
     padding: Spacing.base,
     paddingBottom: Spacing['4xl'],
   },

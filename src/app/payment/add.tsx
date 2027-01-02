@@ -22,6 +22,7 @@ import { supabase } from '@/lib/supabase';
 import { getPatients } from '@/services/offline/patientService.offline';
 import { createPayment, getPayments, updatePayment } from '@/services/offline/paymentService.offline';
 import type { Patient, PaymentMethod, PaymentStatus, PaymentType } from '@/types';
+import { formColumn } from '@/lib/responsive';
 
 /** How far back to look for the fees this doctor actually charges. */
 const HISTORY_SAMPLE = 50;
@@ -416,6 +417,7 @@ const useStyles = makeStyles(({ Colors }) => ({
   centered: { justifyContent: 'center', alignItems: 'center' },
   scroll: { flex: 1 },
   content: {
+    ...formColumn,
     paddingHorizontal: Spacing.base,
     paddingTop: Spacing.lg,
     paddingBottom: Spacing.base,
@@ -530,6 +532,8 @@ const useStyles = makeStyles(({ Colors }) => ({
   notes: { marginBottom: 0 },
 
   footer: {
+
+    ...formColumn,
     gap: Spacing.md,
     paddingHorizontal: Spacing.base,
     paddingTop: Spacing.md,

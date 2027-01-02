@@ -16,6 +16,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { getInitials } from '@/lib/formatters';
 import type { Patient } from '@/types';
 import { useAlert } from '@/contexts/AlertContext';
+import { contentColumn } from '@/lib/responsive';
 
 
 
@@ -88,7 +89,9 @@ export default function PatientDetailScreen() {
   const handleDelete = () => {
     showAlert(
       'Delete Patient',
-      `Are you sure you want to delete ${patient?.full_name}? This action cannot be undone.`,
+      `Delete ${patient?.full_name} permanently? This also removes every visit, ` +
+        `appointment, consultation, payment and document for this patient. ` +
+        `This action cannot be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -305,6 +308,7 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     backgroundColor: Colors.background,
   },
   content: {
+    ...contentColumn,
     paddingBottom: Spacing['4xl'],
   },
   centerContainer: {

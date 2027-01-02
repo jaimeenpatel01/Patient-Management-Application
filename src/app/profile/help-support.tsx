@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme';
 import { SUPPORT_EMAIL } from '@/constants/options';
 import { useOnboarding } from '@/contexts/OnboardingContext';
+import { formColumn } from '@/lib/responsive';
 
 // ─── FAQ Data ─────────────────────────────────────────────────────────────────
 
@@ -204,6 +205,7 @@ const useStyles = makeStyles(({ Colors }) => ({
     backgroundColor: Colors.background,
   },
   content: {
+    ...formColumn,
     padding: Spacing.base,
     paddingBottom: Spacing['3xl'],
     paddingTop: Spacing.lg,

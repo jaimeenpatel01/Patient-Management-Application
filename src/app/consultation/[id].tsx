@@ -9,6 +9,7 @@ import type { Consultation, Diagnosis, Treatment } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { formColumn } from '@/lib/responsive';
 
 export default function ConsultationDetailScreen() {
   const { Colors, Shadows, styles } = useStyles();
@@ -272,7 +273,7 @@ export default function ConsultationDetailScreen() {
 
 const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
-  content: { padding: Spacing.base, paddingBottom: Spacing['4xl'] },
+  content: { ...formColumn, padding: Spacing.base, paddingBottom: Spacing['4xl'] },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.background },
   errorText: { fontSize: Typography.base, color: Colors.error },
   section: { marginBottom: Spacing.xl },
@@ -294,7 +295,7 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
   itemTitle: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.text },
   itemDesc: { fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20 },
   modalOverlay: { flex: 1, backgroundColor: Colors.overlayLight, justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: Colors.surface, width: '100%', borderTopLeftRadius: BorderRadius['2xl'], borderTopRightRadius: BorderRadius['2xl'], paddingHorizontal: Spacing.xl, paddingTop: Spacing.md, paddingBottom: Platform.OS === 'ios' ? Spacing['4xl'] : Spacing.xl, ...Shadows.xl, maxHeight: '85%' },
+  modalContent: { backgroundColor: Colors.surface, ...formColumn, borderTopLeftRadius: BorderRadius['2xl'], borderTopRightRadius: BorderRadius['2xl'], paddingHorizontal: Spacing.xl, paddingTop: Spacing.md, paddingBottom: Platform.OS === 'ios' ? Spacing['4xl'] : Spacing.xl, ...Shadows.xl, maxHeight: '85%' },
   modalScroll: { flexGrow: 0 },
   dragHandleContainer: { alignItems: 'center', marginBottom: Spacing.lg },
   dragHandle: { width: 36, height: 4, borderRadius: 2, backgroundColor: Colors.disabled },

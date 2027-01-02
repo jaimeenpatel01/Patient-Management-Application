@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
@@ -8,12 +8,21 @@ import { getHeaderTitle } from '@react-navigation/elements';
 
 import { Spacing, makeStyles } from '@/constants/theme';
 import { withAlpha } from '@/lib/colorUtils';
+import { tabBarSideInset } from '@/lib/responsive';
 import { useTabBarMetrics } from '@/hooks/useTabBarMetrics';
 import { ProfileMenuButton } from '@/components/ui/ProfileMenu';
 import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
+
+/**
+ * The tinted pill behind the active icon. `TAB_DOCK_ITEM_WIDTH` in
+ * `@/lib/responsive` is this plus the gap between pills, and is what sizes the
+ * whole dock — keep the two in step.
+ */
+const PILL_WIDTH = 50;
+const PILL_HEIGHT = 40;
 
 // Material 3 style: a tinted pill behind the active icon, now with a glass rim.
 // Labels are hidden for now — see tabOptions() below — so this is the bar's
@@ -31,6 +40,14 @@ export default function TabLayout() {
   const { Colors, isDark, styles } = useStyles();
   const router = useRouter();
   const { pillHeight, marginBottom } = useTabBarMetrics();
+  // Width of the dock is computed, not styled: on a tablet the 8% insets below
+  // would leave a ~700 dp bar, and since React Navigation gives every item
+  // `flex: 1`, that doesn't make the items roomier — it spreads the same five
+  // icons across the extra space. Sized from the tab count instead, the dock
+  // looks identical on every device.
+  const { width: windowWidth } = useWindowDimensions();
+  // The five bar tabs. `profile` is `href: null`, so it has no item here.
+  const sideInset = tabBarSideInset(windowWidth, 5);
 
   // The blur's own tint wash — read by `tabBarBackground` below. Kept in the
   // component body (not the cached stylesheet) since BlurView wants a plain
@@ -65,9 +82,20 @@ export default function TabLayout() {
         // bottom content for this via useTabBarMetrics().
         tabBarStyle: {
           ...styles.bar,
+          start: sideInset,
+          end: sideInset,
           height: pillHeight,
           borderRadius: pillHeight / 2,
           bottom: marginBottom,
+          // BottomTabBar puts `paddingBottom: insets.bottom` on itself before
+          // `tabBarStyle` is merged in (views/BottomTabBar.tsx). That is a
+          // double count here for the same reason TAB_BAR_BOTTOM_GAP is 0 —
+          // the root SafeAreaView already insets the whole app — and inside a
+          // fixed-height pill it doesn't move the dock, it squeezes the items
+          // into the top of it, leaving a dead band under the icons on any
+          // device with a gesture bar or home indicator.
+          paddingBottom: 0,
+          paddingTop: 0,
         },
         tabBarBackground: () => (
           <BlurView
@@ -138,7 +166,9 @@ const useStyles = makeStyles(({ Colors, Shadows, isDark }) => ({
     // The dock's width lives in `start`/`end`, not `left`/`right`/`width`:
     // React Navigation pins the bar with `start: 0, end: 0`, and RN gives
     // `start`/`end` precedence over `left`/`right`, so those are ignored here.
-    // Equal values on both sides are what centres it.
+    // Equal values on both sides are what centres it. Both are overridden per
+    // window width in `tabBarStyle` above (`tabBarSideInset`), which is what
+    // keeps the bar phone-sized on a tablet; these are the phone defaults.
     start: '8%',
     end: '8%',
     backgroundColor: 'transparent',
@@ -157,15 +187,22 @@ const useStyles = makeStyles(({ Colors, Shadows, isDark }) => ({
   },
   item: {
     paddingHorizontal: 0,
+    // The library's own item style is `justifyContent: 'flex-start'` (it
+    // expects a label under the icon, and labels are hidden here), which
+    // top-aligns the pill inside the item.
+    justifyContent: 'center',
   },
+  // At least as wide as the pill below. The pill is the icon here, and a pill
+  // wider than its slot overflows into the neighbouring item — and on the
+  // first and last tab, into the bar's `overflow: 'hidden'` rim.
   iconSlot: {
-    width: 40,
-    height: 50,
+    width: PILL_WIDTH,
+    height: 44,
   },
   pill: {
-    width: 50,
-    height: 40,
-    borderRadius: 20,
+    width: PILL_WIDTH,
+    height: PILL_HEIGHT,
+    borderRadius: PILL_HEIGHT / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },

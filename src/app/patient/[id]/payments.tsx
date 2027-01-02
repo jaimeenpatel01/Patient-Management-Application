@@ -13,6 +13,7 @@ import { generateInvoiceHtml, getInvoiceNumber } from '@/lib/invoiceTemplate';
 import { invoiceFileName } from '@/lib/exportFileName';
 import { sharePdf } from '@/lib/pdfExport';
 import type { Payment, Patient } from '@/types';
+import { contentColumn } from '@/lib/responsive';
 
 export default function PatientPaymentsScreen() {
   const { Colors, styles } = useStyles();
@@ -152,7 +153,7 @@ export default function PatientPaymentsScreen() {
 const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.background },
-  listContent: { padding: Spacing.base, paddingBottom: Spacing['6xl'] },
+  listContent: { ...contentColumn, padding: Spacing.base, paddingBottom: Spacing['6xl'] },
   paymentCard: {
     backgroundColor: Colors.surface, borderRadius: BorderRadius.md, padding: Spacing.base,
     marginBottom: Spacing.md, ...Shadows.sm, borderWidth: 1, borderColor: Colors.border

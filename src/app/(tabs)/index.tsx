@@ -7,23 +7,31 @@ import { Typography, Spacing, BorderRadius, makeStyles } from '@/constants/theme
 import { useTabBarMetrics } from '@/hooks/useTabBarMetrics';
 import { getDashboardStats, DashboardStats } from '@/services/offline/dashboardService.offline';
 import { getDoctorDisplayName } from '@/lib/formatters';
+import { contentColumn } from '@/lib/responsive';
+import { useLayout } from '@/hooks/useLayout';
 
 interface QuickActionProps {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   color: string;
   backgroundColor: string;
+  /** Tablet step-up: a taller tile with a bigger icon and label. */
+  large?: boolean;
   onPress: () => void;
 }
 
-const QuickAction = React.memo(function QuickAction({ icon, label, color, backgroundColor, onPress }: QuickActionProps) {
+const QuickAction = React.memo(function QuickAction({ icon, label, color, backgroundColor, large, onPress }: QuickActionProps) {
   const { Shadows, styles } = useStyles();
   return (
-    <TouchableOpacity style={[styles.quickAction, Shadows.sm]} activeOpacity={0.7} onPress={onPress}>
-      <View style={[styles.quickActionIcon, { backgroundColor }]}>
-        <Ionicons name={icon} size={22} color={color} />
+    <TouchableOpacity
+      style={[styles.quickAction, Shadows.sm, large ? styles.quickActionLarge : null]}
+      activeOpacity={0.7}
+      onPress={onPress}
+    >
+      <View style={[styles.quickActionIcon, large ? styles.quickActionIconLarge : null, { backgroundColor }]}>
+        <Ionicons name={icon} size={large ? 28 : 22} color={color} />
       </View>
-      <Text style={styles.quickActionLabel}>{label}</Text>
+      <Text style={[styles.quickActionLabel, large ? styles.quickActionLabelLarge : null]}>{label}</Text>
     </TouchableOpacity>
   );
 });
@@ -34,16 +42,26 @@ interface StatCardProps {
   icon: keyof typeof Ionicons.glyphMap;
   color: string;
   backgroundColor: string;
+  /** Overrides the figure's colour — the money cards read green/amber. */
+  valueColor?: string;
+  /** Tablet step-up: more padding and a larger figure. */
+  large?: boolean;
 }
 
-const StatCard = React.memo(function StatCard({ title, value, icon, color, backgroundColor }: StatCardProps) {
+const StatCard = React.memo(function StatCard({ title, value, icon, color, backgroundColor, valueColor, large }: StatCardProps) {
   const { Shadows, styles } = useStyles();
   return (
-    <View style={[styles.statCard, Shadows.md]}>
-      <View style={[styles.statIcon, { backgroundColor }]}>
-        <Ionicons name={icon} size={20} color={color} />
+    <View style={[styles.statCard, Shadows.md, large ? styles.statCardLarge : null]}>
+      <View style={[styles.statIcon, large ? styles.statIconLarge : null, { backgroundColor }]}>
+        <Ionicons name={icon} size={large ? 26 : 20} color={color} />
       </View>
-      <Text style={styles.statValue}>{value}</Text>
+      <Text
+        style={[styles.statValue, large ? styles.statValueLarge : null, valueColor ? { color: valueColor } : null]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
+        {value}
+      </Text>
       <Text style={styles.statTitle}>{title}</Text>
     </View>
   );
@@ -52,6 +70,10 @@ const StatCard = React.memo(function StatCard({ title, value, icon, color, backg
 export default function DashboardScreen() {
   const { Colors, Shadows, styles } = useStyles();
   const { overlayHeight } = useTabBarMetrics();
+  // A tablet gets a different arrangement, not a scaled-up phone one: the two
+  // summary sections sit side by side and the cards take the extra room the
+  // single column was wasting.
+  const { isTablet } = useLayout();
   const { user, profile } = useAuth();
   const router = useRouter();
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -100,16 +122,25 @@ export default function DashboardScreen() {
       refreshControl={<RefreshControl progressBackgroundColor={Colors.surface} refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} tintColor={Colors.primary} />}
     >
       {/* Welcome */}
-      <View style={styles.welcomeSection}>
+      <View style={[styles.welcomeSection, isTablet ? styles.welcomeSectionTablet : null]}>
         <View style={styles.welcomeTextContainer}>
           <Text style={styles.greetingText}>{greeting},</Text>
-          <Text style={styles.welcomeName} numberOfLines={1}>{displayName}</Text>
+          <Text style={[styles.welcomeName, isTablet ? styles.welcomeNameTablet : null]} numberOfLines={1}>
+            {displayName}
+          </Text>
         </View>
-        <TouchableOpacity style={styles.avatarContainer} onPress={() => router.push('/profile')} activeOpacity={0.8}>
+        <TouchableOpacity
+          style={[styles.avatarContainer, isTablet ? styles.avatarContainerTablet : null]}
+          onPress={() => router.push('/profile')}
+          activeOpacity={0.8}
+        >
           {profile?.avatar_url ? (
-            <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
+            <Image
+              source={{ uri: profile.avatar_url }}
+              style={[styles.avatarImage, isTablet ? styles.avatarImageTablet : null]}
+            />
           ) : (
-            <Ionicons name="person" size={24} color={Colors.primary} />
+            <Ionicons name="person" size={isTablet ? 30 : 24} color={Colors.primary} />
           )}
         </TouchableOpacity>
       </View>
@@ -121,6 +152,7 @@ export default function DashboardScreen() {
           <QuickAction
             icon="person-add"
             label="Add Patient"
+            large={isTablet}
             color={Colors.primary}
             backgroundColor={Colors.primaryFaded}
             onPress={() => router.push('/patient/add')}
@@ -128,6 +160,7 @@ export default function DashboardScreen() {
           <QuickAction
             icon="checkmark-circle"
             label="Mark Attendance"
+            large={isTablet}
             color={Colors.info}
             backgroundColor={Colors.infoLight}
             onPress={() => router.push('/attendance/add' as any)}
@@ -135,6 +168,7 @@ export default function DashboardScreen() {
           <QuickAction
             icon="wallet"
             label="Record Payment"
+            large={isTablet}
             color={Colors.success}
             backgroundColor={Colors.successLight}
             onPress={() => router.push('/payment/add')}
@@ -142,48 +176,74 @@ export default function DashboardScreen() {
         </View>
       </View>
 
-      {/* Overview */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Patients Overview</Text>
+      {/* Overview + money. Side by side on a tablet, stacked on a phone. */}
+      <View style={isTablet ? styles.summaryRow : null}>
+        <View style={[styles.section, isTablet ? styles.sectionColumn : null]}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Patients Overview</Text>
+          </View>
+          <View style={[styles.statsGrid, isTablet ? styles.statsGridTablet : null]}>
+            <StatCard
+              title="Active Patients"
+              value={stats?.activePatients.toString() ?? '0'}
+              icon="pulse"
+              color={Colors.info}
+              backgroundColor={Colors.infoLight}
+              large={isTablet}
+            />
+            <StatCard
+              title="Patients Treated"
+              value={stats?.totalPatients.toString() ?? '0'}
+              icon="people"
+              color={Colors.primary}
+              backgroundColor={Colors.primaryFaded}
+              large={isTablet}
+            />
+          </View>
         </View>
-        <View style={styles.statsGrid}>
-          <StatCard
-            title="Active Patients"
-            value={stats?.activePatients.toString() ?? '0'}
-            icon="pulse"
-            color={Colors.info}
-            backgroundColor={Colors.infoLight}
-          />
-          <StatCard
-            title="Patients Treated"
-            value={stats?.totalPatients.toString() ?? '0'}
-            icon="people"
-            color={Colors.primary}
-            backgroundColor={Colors.primaryFaded}
-          />
-        </View>
-      </View>
 
-      {/* Payment Summary */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Payment Summary</Text>
-        </View>
-        <View style={[Shadows.md, styles.monthlyCard]}>
-          <View style={styles.monthlyRow}>
-            <Text style={styles.monthlyLabel}>Total Earnings</Text>
-            <Text style={[styles.monthlyValue, { color: Colors.success }]}>
-              ₹{(stats?.totalEarnings ?? 0).toLocaleString()}
-            </Text>
+        <View style={[styles.section, isTablet ? styles.sectionColumn : null]}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Payment Summary</Text>
           </View>
-          <View style={styles.divider} />
-          <View style={styles.monthlyRow}>
-            <Text style={styles.monthlyLabel}>Outstanding</Text>
-            <Text style={[styles.monthlyValue, { color: Colors.warning }]}>
-              ₹{(stats?.outstanding ?? 0).toLocaleString()}
-            </Text>
-          </View>
+          {isTablet ? (
+            <View style={[styles.statsGrid, styles.statsGridTablet]}>
+              <StatCard
+                title="Total Earnings"
+                value={`₹${(stats?.totalEarnings ?? 0).toLocaleString()}`}
+                icon="trending-up"
+                color={Colors.success}
+                backgroundColor={Colors.successLight}
+                valueColor={Colors.success}
+                large
+              />
+              <StatCard
+                title="Outstanding"
+                value={`₹${(stats?.outstanding ?? 0).toLocaleString()}`}
+                icon="alert-circle"
+                color={Colors.warning}
+                backgroundColor={Colors.warningLight}
+                valueColor={Colors.warning}
+                large
+              />
+            </View>
+          ) : (
+            <View style={[Shadows.md, styles.monthlyCard]}>
+              <View style={styles.monthlyRow}>
+                <Text style={styles.monthlyLabel}>Total Earnings</Text>
+                <Text style={[styles.monthlyValue, { color: Colors.success }]}>
+                  ₹{(stats?.totalEarnings ?? 0).toLocaleString()}
+                </Text>
+              </View>
+              <View style={styles.divider} />
+              <View style={styles.monthlyRow}>
+                <Text style={styles.monthlyLabel}>Outstanding</Text>
+                <Text style={[styles.monthlyValue, { color: Colors.warning }]}>
+                  ₹{(stats?.outstanding ?? 0).toLocaleString()}
+                </Text>
+              </View>
+            </View>
+          )}
         </View>
       </View>
     </ScrollView>
@@ -196,8 +256,68 @@ const useStyles = makeStyles(({ Colors, Shadows }) => ({
     backgroundColor: Colors.background,
   },
   content: {
+    ...contentColumn,
     padding: Spacing.base,
     paddingBottom: Spacing['4xl'],
+  },
+  // ── Tablet variants ───────────────────────────────────────
+  // Applied on top of the phone style from `isTablet`, never instead of the
+  // whole stylesheet: the phone layout stays the single source of truth and a
+  // variant only says what the extra room changes.
+  welcomeSectionTablet: {
+    marginTop: Spacing.md,
+    marginBottom: Spacing['3xl'],
+  },
+  welcomeNameTablet: {
+    fontSize: Typography['3xl'],
+  },
+  avatarContainerTablet: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+  },
+  avatarImageTablet: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+  },
+  quickActionLarge: {
+    paddingVertical: Spacing.xl,
+  },
+  quickActionIconLarge: {
+    width: 60,
+    height: 60,
+    marginBottom: Spacing.md,
+  },
+  quickActionLabelLarge: {
+    fontSize: Typography.base,
+  },
+  // The two summary sections share a row instead of stacking, so the screen
+  // reads as one board rather than a phone column with dead space beside it.
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: Spacing.lg,
+  },
+  sectionColumn: {
+    flex: 1,
+  },
+  // Both columns hold a stacked pair of cards, so the two halves of the row
+  // come out the same height on their own. Nothing is stretched to match
+  // anything — a card stretched past its content is just a half-empty card.
+  statsGridTablet: {
+    flexDirection: 'column',
+  },
+  statCardLarge: {
+    width: '100%',
+    padding: Spacing.xl,
+  },
+  statIconLarge: {
+    width: 52,
+    height: 52,
+  },
+  statValueLarge: {
+    fontSize: Typography['3xl'],
   },
   welcomeSection: {
     flexDirection: 'row',

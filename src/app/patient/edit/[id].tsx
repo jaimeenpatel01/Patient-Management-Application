@@ -17,6 +17,7 @@ import { ChipSelector } from '@/components/ui/ChipSelector';
 import { GENDER_OPTIONS, VISIT_TYPE_OPTIONS } from '@/constants/options';
 import { validatePatientForm } from '@/lib/validators';
 import type { Gender, VisitType } from '@/types';
+import { formColumn } from '@/lib/responsive';
 
 export default function EditPatientScreen() {
   const { Colors, Shadows, styles } = useStyles();
@@ -260,6 +261,7 @@ const useStyles = makeStyles(({ Colors }) => ({
     backgroundColor: Colors.background,
   },
   content: {
+    ...formColumn,
     padding: Spacing.base,
     paddingBottom: Spacing['4xl'],
   },

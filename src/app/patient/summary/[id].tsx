@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAlert } from '@/contexts/AlertContext';
 import { patientSummaryFileName } from '@/lib/exportFileName';
 import { sharePdf } from '@/lib/pdfExport';
+import { contentColumn } from '@/lib/responsive';
 
 export default function PatientSummaryScreen() {
   const { Colors, styles } = useStyles();
@@ -267,7 +268,7 @@ export default function PatientSummaryScreen() {
 const useStyles = makeStyles(({ Colors, Shadows }) => ({
   container: { flex: 1, backgroundColor: Colors.background },
   centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.background },
-  content: { padding: Spacing.base, paddingBottom: Spacing['4xl'] },
+  content: { ...contentColumn, padding: Spacing.base, paddingBottom: Spacing['4xl'] },
   section: { marginBottom: Spacing.xl },
   sectionTitle: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.text, marginBottom: Spacing.sm },
   card: { backgroundColor: Colors.surface, padding: Spacing.base, borderRadius: BorderRadius.lg, ...Shadows.sm },
