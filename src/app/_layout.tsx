@@ -1,5 +1,6 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { AppState } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -160,16 +161,41 @@ function useUpdateGate() {
   useEffect(() => {
     if (!currentVersion) return;
 
-    getAppSettings().then(({ data }) => {
-      if (data && isVersionBelow(currentVersion, data.minAppVersion)) {
+    let cancelled = false;
+
+    const check = () => {
+      getAppSettings().then(({ data }) => {
+        if (cancelled || !data) return;
+        if (!isVersionBelow(currentVersion, data.minAppVersion)) return;
+
         setUpdateInfo({
           required: true,
           message: data.updateMessage,
           forceUpdate: data.forceUpdate,
           minVersion: data.minAppVersion,
         });
-      }
+      });
+    };
+
+    check();
+
+    // The launch check alone leaves a hole: Android keeps a backgrounded app
+    // resident for days, so a doctor who returns to it from the recents list
+    // never re-runs this effect and never sees a prompt raised after they last
+    // cold-started. Re-check on every foreground.
+    //
+    // A prompt found this way still respects `dismissed`, so a soft prompt the
+    // user already waved away does not reappear mid-session — but a *hard* one
+    // shows immediately, because `visible` ignores `dismissed` when
+    // forceUpdate is set.
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') check();
     });
+
+    return () => {
+      cancelled = true;
+      subscription.remove();
+    };
   }, [currentVersion]);
 
   return {
